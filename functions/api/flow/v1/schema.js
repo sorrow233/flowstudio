@@ -6,7 +6,7 @@ export async function onRequestGet() {
     return jsonResponse({
         success: true,
         name: 'Flow Data API v1',
-        baseUrl: 'https://flowstudio.catzz.work/api/flow/v1',
+        baseUrl: 'https://flow-studio.pages.dev/api/flow/v1',
         auth: {
             header: 'X-Flow-AI-Key',
             description: 'Use the Flow AI key copied from /__flowstudio/whoami.',

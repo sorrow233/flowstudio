@@ -57,6 +57,7 @@ import {
     INSPIRATION_SUBCATEGORY_UNCATEGORIZED,
     normalizeInspirationSubcategories,
 } from './components/inspiration/inspirationSubcategoryUtils';
+import { buildTodoClassificationPrompt } from './domain/todoClassificationDefinitions';
 
 // Auto color logic: Every 3 items, switch to next color
 const getNextAutoColorIndex = (totalCount) => {
@@ -669,27 +670,7 @@ const InspirationModule = () => {
     }, []);
 
     const aiClassifyPromptTemplate = useMemo(() => {
-        return `你是任务分类助手。请将我给你的待办清单同时按两个维度分类：
-
-维度一：AI 介入程度
-1. AI完成
-2. AI介入
-3. 自己完成
-
-维度二：主次要矛盾
-1. 主要矛盾
-2. 次要矛盾
-
-规则：
-1. 不要改写任务内容，不要新增任务，不要删除任务。
-2. 只输出“编号 + AI分类 + 矛盾分类”，每行一个，例如：1. AI介入 / 主要矛盾
-3. AI 分类必须严格使用 AI完成、AI介入、自己完成中的一个。
-4. 矛盾分类必须严格使用主要矛盾、次要矛盾中的一个。
-5. 不要输出解释、标题、代码块或其他文本。
-
-待分类清单：
-${unclassifiedTodoNumberedText || '暂无未分类待办'}
-`;
+        return buildTodoClassificationPrompt(unclassifiedTodoNumberedText);
     }, [unclassifiedTodoNumberedText]);
 
     const copyTextToClipboard = useCallback(async (text) => {

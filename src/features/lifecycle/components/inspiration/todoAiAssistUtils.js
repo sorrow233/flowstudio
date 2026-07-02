@@ -1,13 +1,15 @@
 import { normalizeIdeaTextForExport } from './categoryTransferUtils';
+import {
+    TODO_AI_CLASS_DEFINITIONS,
+    TODO_CONFLICT_CLASS_DEFINITIONS,
+} from '../../domain/todoClassificationDefinitions';
 
 export const TODO_AI_CLASS_UNCLASSIFIED = 'unclassified';
 export const TODO_CONFLICT_CLASS_UNCLASSIFIED = 'conflict_unclassified';
 export const TODO_AI_FILTER_PENDING = 'pending';
 
 export const TODO_AI_CLASS_OPTIONS = [
-    { value: 'ai_done', label: 'AI完成' },
-    { value: 'ai_involved', label: 'AI介入' },
-    { value: 'user_done', label: '自己完成' },
+    ...TODO_AI_CLASS_DEFINITIONS.map(({ value, label }) => ({ value, label })),
 ];
 
 export const TODO_AI_FILTER_OPTIONS = [
@@ -18,8 +20,7 @@ export const TODO_AI_FILTER_OPTIONS = [
 ];
 
 export const TODO_CONFLICT_CLASS_OPTIONS = [
-    { value: 'major_conflict', label: '主要矛盾' },
-    { value: 'minor_conflict', label: '次要矛盾' },
+    ...TODO_CONFLICT_CLASS_DEFINITIONS.map(({ value, label }) => ({ value, label })),
 ];
 
 export const TODO_CONFLICT_FILTER_OPTIONS = [

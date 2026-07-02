@@ -70,7 +70,7 @@ const UserIdentityPage = () => {
     const tokenIssuedAt = formatTimestamp(tokenPayload?.iat);
     const tokenExpiresAt = formatTimestamp(tokenPayload?.exp);
 
-    const apiBaseUrl = 'https://flowstudio.catzz.work/api/flow/v1';
+    const apiBaseUrl = 'https://flow-studio.pages.dev/api/flow/v1';
     const flowAiKeyPreview = refreshTokenPreview;
 
     const curlCommand = useMemo(() => {
