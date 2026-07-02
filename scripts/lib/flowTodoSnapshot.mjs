@@ -1,10 +1,23 @@
 import fs from 'node:fs';
-import { fetchFirestoreDoc, loadBase64State } from '../../functions/api/_flowData/firestoreRest.js';
-import { formatTodoItem, listTodosFromDoc, restoreYDoc } from '../../functions/api/_flowData/todoDomain.js';
+import * as Y from 'yjs';
+import {
+    commitEncodedState,
+    fetchFirestoreDoc,
+    getStateMeta,
+    loadBase64State,
+    sleep,
+} from '../../functions/api/_flowData/firestoreRest.js';
+import {
+    formatTodoItem,
+    listTodosFromDoc,
+    restoreYDoc,
+    updateTodo,
+} from '../../functions/api/_flowData/todoDomain.js';
 
 const DEFAULT_INFO_ENV_PATH = '/Users/kang/Documents/info/.env';
 const DEFAULT_FIREBASE_WEB_API_KEY = 'AIzaSyA20FrNmdIPE2Sb9r97s7cj2w6MLYgcB_M';
 const DEFAULT_FLOW_DOC_ID = 'flowstudio_v1';
+const MAX_WRITE_ATTEMPTS = 4;
 
 export function loadEnvFile(filePath = process.env.INFO_ENV_PATH || DEFAULT_INFO_ENV_PATH) {
     if (!fs.existsSync(filePath)) return;
@@ -58,7 +71,17 @@ async function exchangeFlowAiKey(flowKey) {
     };
 }
 
-export async function loadFlowTodos({ mode = 'pending' } = {}) {
+function isConflictError(error) {
+    return (
+        error?.status === 409 ||
+        error?.status === 412 ||
+        error?.code === 'ABORTED' ||
+        error?.code === 'FAILED_PRECONDITION' ||
+        /precondition|conflict|concurrent/i.test(error?.message || '')
+    );
+}
+
+export async function loadFlowSnapshot({ mode = 'pending' } = {}) {
     loadEnvFile();
 
     const flowKey = requireConfig('FLOW_AI_KEY');
@@ -79,5 +102,71 @@ export async function loadFlowTodos({ mode = 'pending' } = {}) {
         : '';
 
     const yDoc = restoreYDoc(base64State);
-    return listTodosFromDoc(yDoc, mode).map((todo, index) => formatTodoItem(todo, index));
+    return {
+        ...auth,
+        docId,
+        yDoc,
+        todos: listTodosFromDoc(yDoc, mode).map((todo, index) => formatTodoItem(todo, index)),
+        meta: stateDoc ? getStateMeta(stateDoc) : {
+            encoding: 'inline-base64',
+            chunkCount: 0,
+            version: 0,
+            updateTime: '',
+        },
+    };
+}
+
+export async function loadFlowTodos({ mode = 'pending' } = {}) {
+    const snapshot = await loadFlowSnapshot({ mode });
+    return snapshot.todos;
+}
+
+async function commitSnapshot(snapshot, sessionId) {
+    const encodedState = Y.encodeStateAsUpdate(snapshot.yDoc);
+    return commitEncodedState({
+        token: snapshot.firestoreToken,
+        userId: snapshot.userId,
+        roomId: snapshot.docId,
+        encodedState,
+        previousMeta: snapshot.meta,
+        sessionId,
+    });
+}
+
+export async function markFlowTodosCompleted(ids = []) {
+    const uniqueIds = Array.from(new Set(ids.map((id) => String(id || '').trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+        return { updated: 0, ids: [] };
+    }
+
+    let lastError = null;
+    for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt += 1) {
+        try {
+            const snapshot = await loadFlowSnapshot({ mode: 'all' });
+            const allTodosById = new Map(snapshot.todos.map((todo) => [todo.id, todo]));
+            const idsToUpdate = uniqueIds.filter((id) => {
+                const todo = allTodosById.get(id);
+                return todo && !todo.completed;
+            });
+
+            if (idsToUpdate.length === 0) {
+                return { updated: 0, ids: [] };
+            }
+
+            idsToUpdate.forEach((id) => {
+                updateTodo(snapshot.yDoc, id, { completed: true });
+            });
+            await commitSnapshot(snapshot, 'flow-reminders-sync');
+            return { updated: idsToUpdate.length, ids: idsToUpdate };
+        } catch (error) {
+            lastError = error;
+            if (isConflictError(error) && attempt < MAX_WRITE_ATTEMPTS) {
+                await sleep(250 * attempt);
+                continue;
+            }
+            throw error;
+        }
+    }
+
+    throw lastError || new Error('Failed to mark Flow todos completed.');
 }

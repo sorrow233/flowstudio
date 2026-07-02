@@ -1,6 +1,5 @@
 function run(argv) {
     const payloadPath = argv[0];
-    const listName = argv[1] || 'flow';
 
     ObjC.import('Foundation');
     const text = $.NSString.stringWithContentsOfFileEncodingError(
@@ -8,7 +7,9 @@ function run(argv) {
         $.NSUTF8StringEncoding,
         null
     ).js;
-    const payload = JSON.parse(text);
+    const config = JSON.parse(text);
+    const listName = config.listName || 'flow';
+    const items = config.items || [];
     const reminders = Application('Reminders');
 
     let targetList = reminders.lists().find((list) => list.name() === listName);
@@ -22,10 +23,10 @@ function run(argv) {
         existingReminders[index].delete();
     }
 
-    payload.forEach((item) => {
+    items.forEach((item) => {
         const reminder = reminders.Reminder({
             name: item.title,
-            body: item.body,
+            body: '',
             completed: false,
         });
         targetList.reminders.push(reminder);
@@ -34,6 +35,6 @@ function run(argv) {
     return JSON.stringify({
         listName,
         deleted: existingReminders.length,
-        created: payload.length,
+        created: items.length,
     });
 }
