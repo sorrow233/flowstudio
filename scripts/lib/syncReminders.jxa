@@ -1,0 +1,39 @@
+function run(argv) {
+    const payloadPath = argv[0];
+    const listName = argv[1] || 'flow';
+
+    ObjC.import('Foundation');
+    const text = $.NSString.stringWithContentsOfFileEncodingError(
+        payloadPath,
+        $.NSUTF8StringEncoding,
+        null
+    ).js;
+    const payload = JSON.parse(text);
+    const reminders = Application('Reminders');
+
+    let targetList = reminders.lists().find((list) => list.name() === listName);
+    if (!targetList) {
+        targetList = reminders.List({ name: listName });
+        reminders.lists.push(targetList);
+    }
+
+    const existingReminders = targetList.reminders();
+    for (let index = existingReminders.length - 1; index >= 0; index -= 1) {
+        existingReminders[index].delete();
+    }
+
+    payload.forEach((item) => {
+        const reminder = reminders.Reminder({
+            name: item.title,
+            body: item.body,
+            completed: false,
+        });
+        targetList.reminders.push(reminder);
+    });
+
+    return JSON.stringify({
+        listName,
+        deleted: existingReminders.length,
+        created: payload.length,
+    });
+}

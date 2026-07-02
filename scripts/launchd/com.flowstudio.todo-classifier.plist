@@ -9,7 +9,7 @@
     <array>
         <string>/bin/zsh</string>
         <string>-lc</string>
-        <string>cd "/Users/kang/Documents/Flow Studio" &amp;&amp; "/Users/kang/.nvm/versions/node/v22.22.0/bin/node" scripts/classify-flow-todos.mjs</string>
+        <string>cd "/Users/kang/Documents/Flow Studio" &amp;&amp; "/Users/kang/.nvm/versions/node/v22.22.0/bin/node" scripts/classify-flow-todos.mjs &amp;&amp; "/Users/kang/.nvm/versions/node/v22.22.0/bin/node" scripts/sync-flow-reminders.mjs</string>
     </array>
 
     <key>StartCalendarInterval</key>
