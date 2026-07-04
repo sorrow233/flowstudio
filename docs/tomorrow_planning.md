@@ -1,0 +1,72 @@
+# 明日待办规划自动化
+
+每天晚上 8 点，本机 LaunchAgent 会读取 Flow Studio 的完整待办数据，用 AI 生成第二天的待办清单规划，并写入 Obsidian。
+
+## 输出位置
+
+```text
+/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 待办规划
+```
+
+文件按 ISO 周分组，例如：
+
+```text
+AI 待办规划/
+  2026-W28/
+    07-05 明日待办规划.md
+```
+
+文件名只使用月日，便于在 Obsidian 中快速扫描。
+
+## 数据来源
+
+脚本读取 Flow Studio 背后的同一份 Firestore/Yjs 待办数据，而不是抓取网页页面。
+
+读取内容包括：
+
+- 全部历史待办
+- 当前未完成待办
+- AI 介入分类：`ai_done`、`ai_involved`、`user_done`
+- 矛盾分类：`major_conflict`、`minor_conflict`
+- 最近一次自动分类缓存中的人生阶段与主要矛盾判断框架
+
+## 定时任务
+
+本机 LaunchAgent：
+
+```text
+~/Library/LaunchAgents/com.flowstudio.tomorrow-planner.plist
+```
+
+每天运行时间：
+
+```text
+20:00
+```
+
+执行命令：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs
+```
+
+## 手动运行
+
+只预览，不写入文件：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --dry-run
+```
+
+生成指定日期的规划：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --date=2026-07-05
+```
+
+## 日志
+
+```text
+/Users/kang/Documents/info/data/flow_todo_classification/tomorrow-planner.out.log
+/Users/kang/Documents/info/data/flow_todo_classification/tomorrow-planner.err.log
+```

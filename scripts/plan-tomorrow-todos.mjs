@@ -1,0 +1,305 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { loadFlowTodos } from './lib/flowTodoSnapshot.mjs';
+import { ensureDir } from './lib/flowScriptConfig.mjs';
+import { createGeminiJsonClient } from './lib/geminiJsonClient.mjs';
+
+const DEFAULT_OUTPUT_ROOT = '/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 待办规划';
+const DEFAULT_CLASSIFY_DATA_DIR = '/Users/kang/Documents/info/data/flow_todo_classification';
+const OUTPUT_ROOT = process.env.FLOW_PLANNER_OUTPUT_ROOT || DEFAULT_OUTPUT_ROOT;
+const CLASSIFY_CACHE_PATH = process.env.FLOW_CLASSIFY_CACHE_PATH || path.join(
+    process.env.FLOW_CLASSIFY_DATA_DIR || DEFAULT_CLASSIFY_DATA_DIR,
+    'cache.json'
+);
+const HISTORY_LIMIT = Number.parseInt(process.env.FLOW_PLANNER_HISTORY_LIMIT || '700', 10);
+const MAX_OUTPUT_TOKENS = Number.parseInt(process.env.FLOW_PLANNER_MAX_OUTPUT_TOKENS || '16384', 10);
+
+const args = new Set(process.argv.slice(2));
+const isDryRun = args.has('--dry-run');
+const dateArg = process.argv.find((arg) => arg.startsWith('--date='));
+
+function pad2(value) {
+    return String(value).padStart(2, '0');
+}
+
+function formatDate(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function formatMonthDay(date) {
+    return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function formatDateTime(date) {
+    return `${formatDate(date)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function addDays(date, days) {
+    const next = new Date(date);
+    next.setDate(next.getDate() + days);
+    return next;
+}
+
+function parseLocalDate(value) {
+    const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function getTargetDate() {
+    if (dateArg) {
+        const parsed = parseLocalDate(dateArg.slice('--date='.length));
+        if (!parsed || Number.isNaN(parsed.getTime())) {
+            throw new Error(`Invalid --date value: ${dateArg}`);
+        }
+        return parsed;
+    }
+    return addDays(new Date(), 1);
+}
+
+function getIsoWeekFolder(date) {
+    const utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNumber = utcDate.getUTCDay() || 7;
+    utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNumber);
+    const isoYear = utcDate.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+    const isoWeek = Math.ceil((((utcDate - yearStart) / 86400000) + 1) / 7);
+    return `${isoYear}-W${pad2(isoWeek)}`;
+}
+
+function isCompleted(todo) {
+    const value = todo?.completed;
+    return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+function truncate(value, limit = 220) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    return text.length > limit ? `${text.slice(0, limit - 1)}...` : text;
+}
+
+function timestampToDate(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return '';
+    return formatDate(new Date(numeric));
+}
+
+function compactTodo(todo, index) {
+    return {
+        n: index + 1,
+        id: todo.id,
+        text: truncate(todo.normalizedContent || todo.content, 180),
+        completed: isCompleted(todo),
+        aiAssistClass: todo.aiAssistClass || 'unclassified',
+        conflictClass: todo.conflictClass || 'conflict_unclassified',
+        createdAt: timestampToDate(todo.createdAt || todo.timestamp),
+        note: truncate(todo.note, 140),
+    };
+}
+
+function buildStats(todos) {
+    const pending = todos.filter((todo) => !isCompleted(todo));
+    const stats = {
+        total: todos.length,
+        pending: pending.length,
+        completed: todos.length - pending.length,
+        pendingMajor: 0,
+        pendingMinor: 0,
+        pendingAiDone: 0,
+        pendingAiInvolved: 0,
+        pendingUserDone: 0,
+    };
+
+    pending.forEach((todo) => {
+        if (todo.conflictClass === 'major_conflict') stats.pendingMajor += 1;
+        if (todo.conflictClass === 'minor_conflict') stats.pendingMinor += 1;
+        if (todo.aiAssistClass === 'ai_done') stats.pendingAiDone += 1;
+        if (todo.aiAssistClass === 'ai_involved') stats.pendingAiInvolved += 1;
+        if (todo.aiAssistClass === 'user_done') stats.pendingUserDone += 1;
+    });
+
+    return stats;
+}
+
+function readHistoryFrame() {
+    if (!fs.existsSync(CLASSIFY_CACHE_PATH)) return null;
+    try {
+        return JSON.parse(fs.readFileSync(CLASSIFY_CACHE_PATH, 'utf8'))?.historyFrame || null;
+    } catch {
+        return null;
+    }
+}
+
+function buildSystemPrompt() {
+    return `你是用户的每日待办规划器。你必须基于 Flow Studio 的完整历史待办、未完成待办、AI介入分类、主次矛盾分类，为用户生成第二天的待办清单规划。
+
+规划原则：
+1. 使用毛泽东《矛盾论》的主要矛盾方法：先抓当前阶段最能推动人生局面的任务，再安排次要维护任务。
+2. 明天计划必须现实、可执行，不要堆砌愿望。任务过多时必须主动舍弃。
+3. 输出必须是严格 JSON，不要输出 Markdown、解释或代码块。`;
+}
+
+function buildUserPrompt({ targetDate, todos, stats, historyFrame }) {
+    const sortedTodos = [...todos]
+        .sort((a, b) => {
+            const aPending = isCompleted(a) ? 1 : 0;
+            const bPending = isCompleted(b) ? 1 : 0;
+            if (aPending !== bPending) return aPending - bPending;
+            const aMajor = a.conflictClass === 'major_conflict' ? 0 : 1;
+            const bMajor = b.conflictClass === 'major_conflict' ? 0 : 1;
+            if (aMajor !== bMajor) return aMajor - bMajor;
+            return (b.timestamp || b.createdAt || 0) - (a.timestamp || a.createdAt || 0);
+        })
+        .slice(0, Number.isFinite(HISTORY_LIMIT) ? HISTORY_LIMIT : 700)
+        .map(compactTodo);
+
+    return JSON.stringify({
+        task: '生成第二天的待办清单规划。只输出 JSON。',
+        targetDate,
+        output_schema: {
+            targetDate: 'YYYY-MM-DD',
+            title: 'string',
+            mainLine: '明天最重要的一句话主线',
+            morning: ['上午必须推进的动作，最多 3 条'],
+            afternoon: ['下午必须推进的动作，最多 3 条'],
+            evening: ['晚上必须推进的动作，最多 3 条'],
+            mustDo: [
+                {
+                    content: '待办动作',
+                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    conflictClass: 'major_conflict 或 minor_conflict',
+                    aiAssistClass: 'ai_done 或 ai_involved 或 user_done',
+                    why: '为什么明天必须做',
+                    doneCriteria: '完成标准',
+                },
+            ],
+            secondaryDo: [
+                {
+                    content: '次要但可以顺手做的动作',
+                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    reason: '保留它的原因',
+                },
+            ],
+            avoid: ['明天应该避免的动作，最多 5 条'],
+            reviewQuestions: ['睡前复盘问题，最多 4 条'],
+        },
+        current_stats: stats,
+        cached_history_frame: historyFrame,
+        todos: sortedTodos,
+    });
+}
+
+function listItems(items, renderItem) {
+    const values = Array.isArray(items) ? items : [];
+    if (values.length === 0) return '- 暂无\n';
+    return values.map(renderItem).join('\n') + '\n';
+}
+
+function renderTodoItem(item) {
+    const lines = [`- [ ] ${item.content || '未命名任务'}`];
+    if (item.why) lines.push(`  - 原因：${item.why}`);
+    if (item.doneCriteria) lines.push(`  - 完成标准：${item.doneCriteria}`);
+    const tags = [item.conflictClass, item.aiAssistClass].filter(Boolean).join(' / ');
+    if (tags) lines.push(`  - 分类：${tags}`);
+    return lines.join('\n');
+}
+
+function renderMarkdown(plan, { targetDate, generatedAt, stats }) {
+    const date = parseLocalDate(targetDate);
+    const monthDay = date ? formatMonthDay(date) : targetDate.slice(5);
+
+    return `# ${monthDay} 明日待办规划
+
+生成时间：${formatDateTime(generatedAt)}
+规划日期：${targetDate}
+
+## 明天主线
+
+${plan.mainLine || plan.title || '先抓主要矛盾，少做低杠杆动作。'}
+
+## 上午
+
+${listItems(plan.morning, (item) => `- [ ] ${item}`)}
+## 下午
+
+${listItems(plan.afternoon, (item) => `- [ ] ${item}`)}
+## 晚上
+
+${listItems(plan.evening, (item) => `- [ ] ${item}`)}
+## 必须完成
+
+${listItems(plan.mustDo, renderTodoItem)}
+## 次要顺手做
+
+${listItems(plan.secondaryDo, (item) => `- [ ] ${item.content || item}\n  - 原因：${item.reason || '低优先级维护项'}`)}
+## 明天不要做
+
+${listItems(plan.avoid, (item) => `- ${item}`)}
+## 睡前复盘
+
+${listItems(plan.reviewQuestions, (item) => `- ${item}`)}
+## 待办池概况
+
+- 未完成：${stats.pending}
+- 未完成主要矛盾：${stats.pendingMajor}
+- 未完成次要矛盾：${stats.pendingMinor}
+- AI完成：${stats.pendingAiDone}
+- AI介入：${stats.pendingAiInvolved}
+- 自己完成：${stats.pendingUserDone}
+`;
+}
+
+function getOutputPath(targetDate) {
+    const date = parseLocalDate(targetDate);
+    const weekFolder = getIsoWeekFolder(date);
+    const fileName = `${formatMonthDay(date)} 明日待办规划.md`;
+    return path.join(OUTPUT_ROOT, weekFolder, fileName);
+}
+
+async function main() {
+    const targetDate = formatDate(getTargetDate());
+    const generatedAt = new Date();
+    const todos = await loadFlowTodos({ mode: 'all' });
+    const stats = buildStats(todos);
+    const historyFrame = readHistoryFrame();
+    const client = createGeminiJsonClient();
+
+    console.log(`[planner] todos=${todos.length} pending=${stats.pending} targetDate=${targetDate} model=${client.model} keyCount=${client.keyCount} keyKind=${client.keyKind} dryRun=${isDryRun}`);
+
+    const plan = await client.callJson({
+        system: buildSystemPrompt(),
+        user: buildUserPrompt({ targetDate, todos, stats, historyFrame }),
+        label: 'tomorrow planning',
+        temperature: 0.7,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+    });
+
+    const markdown = renderMarkdown(plan, { targetDate, generatedAt, stats });
+    const outputPath = getOutputPath(targetDate);
+
+    if (!isDryRun) {
+        ensureDir(path.dirname(outputPath));
+        fs.writeFileSync(outputPath, markdown, 'utf8');
+    }
+
+    console.log(JSON.stringify({
+        success: true,
+        dryRun: isDryRun,
+        targetDate,
+        outputPath,
+        pending: stats.pending,
+        pendingMajor: stats.pendingMajor,
+        pendingMinor: stats.pendingMinor,
+        wroteFile: !isDryRun,
+    }, null, 2));
+
+    if (isDryRun) {
+        console.log('\n--- markdown preview ---\n');
+        console.log(markdown);
+    }
+}
+
+main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});
