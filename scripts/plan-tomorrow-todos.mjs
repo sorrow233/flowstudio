@@ -27,19 +27,19 @@ const ENERGY_MODES = {
         value: 'high',
         label: '高精力',
         instruction: '用户明天精力较高，可以安排更完整、更有推进力的一天。上午、下午、晚上可以接近满负荷，但仍要现实，避免过量堆砌。',
-        structure: '上午、下午、晚上各 2 到 3 条；必须完成 4 到 5 条。',
+        planningStyle: '安排更完整的一天，保留连续推进、跨场景行动和较高执行强度，但必须根据实际待办自然取舍。',
     },
     medium: {
         value: 'medium',
         label: '中度精力',
         instruction: '用户明天精力中等，计划要有推进力，但不能太重。优先保证主要事项完成，允许保留恢复和缓冲。',
-        structure: '上午、下午、晚上各 1 到 3 条；必须完成 3 到 4 条。',
+        planningStyle: '安排有推进也有缓冲的一天，以主要事项为中心，避免把日程排满；由当天现实负荷自然取舍。',
     },
     low: {
         value: 'low',
         label: '低精力',
         instruction: '用户明天精力偏低，计划必须克制，只保留最关键的保底动作。不要安排复杂、多地点、高切换成本任务。',
-        structure: '上午、下午、晚上各 1 到 2 条；必须完成 2 到 3 条。',
+        planningStyle: '安排保底生存和关键推进，不追求完整覆盖；允许空白、恢复和低切换成本动作，以最低可行日为准。',
     },
 };
 
@@ -226,15 +226,15 @@ function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnerg
             value: selectedEnergyMode.value,
             label: selectedEnergyMode.label,
             instruction: selectedEnergyMode.instruction,
-            structure: selectedEnergyMode.structure,
+            planningStyle: selectedEnergyMode.planningStyle,
         },
         output_schema: {
             targetDate: 'YYYY-MM-DD',
             title: 'string',
             mainLine: '明天最重要的一句话主线',
-            morning: ['上午必须推进的动作，数量按 energyMode.structure 控制'],
-            afternoon: ['下午必须推进的动作，数量按 energyMode.structure 控制'],
-            evening: ['晚上必须推进的动作，数量按 energyMode.structure 控制'],
+            morning: ['上午必须推进的动作'],
+            afternoon: ['下午必须推进的动作'],
+            evening: ['晚上必须推进的动作'],
             mustDo: [
                 {
                     content: '待办动作',
