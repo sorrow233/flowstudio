@@ -9,7 +9,7 @@
     <array>
         <string>/bin/zsh</string>
         <string>-lc</string>
-        <string>cd "/Users/kang/Documents/Flow Studio" &amp;&amp; "/Users/kang/.nvm/versions/node/v22.22.0/bin/node" scripts/plan-tomorrow-todos.mjs</string>
+        <string>cd "/Users/kang/Documents/Flow Studio" &amp;&amp; "/Users/kang/.nvm/versions/node/v22.22.0/bin/node" scripts/plan-tomorrow-todos.mjs --energy=medium</string>
     </array>
 
     <key>StartCalendarInterval</key>

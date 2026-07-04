@@ -8,15 +8,15 @@
 /Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 待办规划
 ```
 
-文件按 ISO 周分组，例如：
+文件按月份分组，例如：
 
 ```text
 AI 待办规划/
-  2026-W28/
-    07-05 明日待办规划.md
+  7 月/
+    05 待办规划.md
 ```
 
-文件名只使用月日，便于在 Obsidian 中快速扫描。
+文件夹只使用月份，文件名只使用日期，便于在 Obsidian 中快速扫描。
 
 规划文件只输出以下内容：
 
@@ -57,7 +57,7 @@ AI 待办规划/
 执行命令：
 
 ```bash
-node scripts/plan-tomorrow-todos.mjs
+node scripts/plan-tomorrow-todos.mjs --energy=medium
 ```
 
 ## 手动运行
@@ -73,6 +73,24 @@ node scripts/plan-tomorrow-todos.mjs --dry-run
 ```bash
 node scripts/plan-tomorrow-todos.mjs --date=2026-07-05
 ```
+
+指定精力模式：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --energy=high
+node scripts/plan-tomorrow-todos.mjs --energy=medium
+node scripts/plan-tomorrow-todos.mjs --energy=low
+```
+
+也可以使用中文：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --energy=高精力
+node scripts/plan-tomorrow-todos.mjs --energy=中度精力
+node scripts/plan-tomorrow-todos.mjs --energy=低精力
+```
+
+默认精力模式是 `medium`。
 
 ## 日志
 

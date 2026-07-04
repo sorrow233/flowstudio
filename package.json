@@ -1,7 +1,7 @@
 {
     "name": "flow-studio",
     "private": true,
-    "version": "2.10.9",
+    "version": "2.10.10",
     "type": "module",
     "scripts": {
         "dev": "vite",
@@ -9,7 +9,9 @@
         "preview": "vite preview",
         "generate:sitemap": "node scripts/generate-sitemap.js",
         "deploy:main": "npm run generate:sitemap && npm run build && npx wrangler pages deploy dist --project-name flow-studio --branch main --commit-dirty=true --commit-message \"${CF_PAGES_COMMIT_MESSAGE:-Flow Studio deploy}\"",
-        "plan:tomorrow": "node scripts/plan-tomorrow-todos.mjs"
+        "plan:tomorrow": "node scripts/plan-tomorrow-todos.mjs --energy=medium",
+        "plan:tomorrow:high": "node scripts/plan-tomorrow-todos.mjs --energy=high",
+        "plan:tomorrow:low": "node scripts/plan-tomorrow-todos.mjs --energy=low"
     },
     "dependencies": {
         "canvas-confetti": "^1.9.4",

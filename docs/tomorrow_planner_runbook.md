@@ -1,0 +1,127 @@
+# 本地运行明日待办规划
+
+这个文档用于手动调用 AI 生成第二天待办规划。
+
+## 输出位置
+
+```text
+/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 待办规划
+```
+
+命名规则：
+
+```text
+AI 待办规划/
+  7 月/
+    05 待办规划.md
+```
+
+## 输出格式
+
+AI 以后固定按这个结构输出：
+
+```md
+# 07-05 明日待办规划
+
+生成时间：YYYY-MM-DD HH:mm
+规划日期：YYYY-MM-DD
+
+## 明天主线
+
+...
+
+## 上午
+
+- [ ] ...
+
+## 下午
+
+- [ ] ...
+
+## 晚上
+
+- [ ] ...
+
+## 必须完成
+
+- [ ] ...
+  - 原因：...
+  - 完成标准：...
+```
+
+不输出分类、不输出次要顺手做、不输出不要做、不输出睡前复盘、不输出待办池统计。
+
+## 三种精力模式
+
+### 高精力
+
+适合明天状态很好，可以安排更多推进动作。
+
+```bash
+npm run plan:tomorrow:high
+```
+
+等价于：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --energy=high
+```
+
+### 中度精力
+
+默认模式。适合正常一天，有推进也有缓冲。
+
+```bash
+npm run plan:tomorrow
+```
+
+等价于：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --energy=medium
+```
+
+### 低精力
+
+适合身体差、睡眠差、精神差，只保留保底事项。
+
+```bash
+npm run plan:tomorrow:low
+```
+
+等价于：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --energy=low
+```
+
+## 指定日期
+
+生成指定日期的规划：
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --date=2026-07-05 --energy=medium
+```
+
+## 只预览不写入
+
+```bash
+node scripts/plan-tomorrow-todos.mjs --dry-run --energy=medium
+```
+
+## 定时运行
+
+本机每天晚上 8 点自动运行一次：
+
+```text
+~/Library/LaunchAgents/com.flowstudio.tomorrow-planner.plist
+```
+
+定时任务默认使用中度精力模式。
+
+## 日志
+
+```text
+/Users/kang/Documents/info/data/flow_todo_classification/tomorrow-planner.out.log
+/Users/kang/Documents/info/data/flow_todo_classification/tomorrow-planner.err.log
+```
