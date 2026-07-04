@@ -36,15 +36,25 @@ function parseJsonText(text) {
         return JSON.parse(cleaned);
     } catch {
         const objectStart = cleaned.indexOf('{');
-        const objectEnd = cleaned.lastIndexOf('}');
-        if (objectStart >= 0 && objectEnd > objectStart) {
-            return JSON.parse(cleaned.slice(objectStart, objectEnd + 1));
+        if (objectStart >= 0) {
+            for (let end = cleaned.lastIndexOf('}'); end > objectStart; end = cleaned.lastIndexOf('}', end - 1)) {
+                try {
+                    return JSON.parse(cleaned.slice(objectStart, end + 1));
+                } catch {
+                    // Try the previous closing brace; Gemini can append a second JSON object.
+                }
+            }
         }
 
         const arrayStart = cleaned.indexOf('[');
-        const arrayEnd = cleaned.lastIndexOf(']');
-        if (arrayStart >= 0 && arrayEnd > arrayStart) {
-            return JSON.parse(cleaned.slice(arrayStart, arrayEnd + 1));
+        if (arrayStart >= 0) {
+            for (let end = cleaned.lastIndexOf(']'); end > arrayStart; end = cleaned.lastIndexOf(']', end - 1)) {
+                try {
+                    return JSON.parse(cleaned.slice(arrayStart, end + 1));
+                } catch {
+                    // Try the previous closing bracket.
+                }
+            }
         }
 
         throw new Error(`Model did not return JSON: ${cleaned.slice(0, 300)}`);

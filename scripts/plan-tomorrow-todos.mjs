@@ -167,21 +167,10 @@ function buildUserPrompt({ targetDate, todos, stats, historyFrame }) {
                 {
                     content: '待办动作',
                     sourceTodoId: '对应 Flow todo id，没有则为空字符串',
-                    conflictClass: 'major_conflict 或 minor_conflict',
-                    aiAssistClass: 'ai_done 或 ai_involved 或 user_done',
                     why: '为什么明天必须做',
                     doneCriteria: '完成标准',
                 },
             ],
-            secondaryDo: [
-                {
-                    content: '次要但可以顺手做的动作',
-                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
-                    reason: '保留它的原因',
-                },
-            ],
-            avoid: ['明天应该避免的动作，最多 5 条'],
-            reviewQuestions: ['睡前复盘问题，最多 4 条'],
         },
         current_stats: stats,
         cached_history_frame: historyFrame,
@@ -199,12 +188,10 @@ function renderTodoItem(item) {
     const lines = [`- [ ] ${item.content || '未命名任务'}`];
     if (item.why) lines.push(`  - 原因：${item.why}`);
     if (item.doneCriteria) lines.push(`  - 完成标准：${item.doneCriteria}`);
-    const tags = [item.conflictClass, item.aiAssistClass].filter(Boolean).join(' / ');
-    if (tags) lines.push(`  - 分类：${tags}`);
     return lines.join('\n');
 }
 
-function renderMarkdown(plan, { targetDate, generatedAt, stats }) {
+function renderMarkdown(plan, { targetDate, generatedAt }) {
     const date = parseLocalDate(targetDate);
     const monthDay = date ? formatMonthDay(date) : targetDate.slice(5);
 
@@ -229,23 +216,6 @@ ${listItems(plan.evening, (item) => `- [ ] ${item}`)}
 ## 必须完成
 
 ${listItems(plan.mustDo, renderTodoItem)}
-## 次要顺手做
-
-${listItems(plan.secondaryDo, (item) => `- [ ] ${item.content || item}\n  - 原因：${item.reason || '低优先级维护项'}`)}
-## 明天不要做
-
-${listItems(plan.avoid, (item) => `- ${item}`)}
-## 睡前复盘
-
-${listItems(plan.reviewQuestions, (item) => `- ${item}`)}
-## 待办池概况
-
-- 未完成：${stats.pending}
-- 未完成主要矛盾：${stats.pendingMajor}
-- 未完成次要矛盾：${stats.pendingMinor}
-- AI完成：${stats.pendingAiDone}
-- AI介入：${stats.pendingAiInvolved}
-- 自己完成：${stats.pendingUserDone}
 `;
 }
 
@@ -274,7 +244,7 @@ async function main() {
         maxOutputTokens: MAX_OUTPUT_TOKENS,
     });
 
-    const markdown = renderMarkdown(plan, { targetDate, generatedAt, stats });
+    const markdown = renderMarkdown(plan, { targetDate, generatedAt });
     const outputPath = getOutputPath(targetDate);
 
     if (!isDryRun) {
