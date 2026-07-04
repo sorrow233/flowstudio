@@ -13,20 +13,20 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="manifest" href="/site.webmanifest?v=2.10.7" />
     <!-- 浅色模式主题色 (Pink) -->
     <meta name="theme-color" content="#fdf2f8" media="(prefers-color-scheme: light)" />
     <!-- 深色模式主题色 -->
     <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
 
     <script>
-        // iOS 主屏模式默认开启，保留调试开关便于紧急回退
-        window.__FLOW_STUDIO_FORCE_BROWSER_MODE__ = false;
+        // iOS 主屏默认使用 Safari 浏览器模式；旧主屏图标即使被缓存为 standalone，也跳过 PWA 专属逻辑
+        window.__FLOW_STUDIO_FORCE_BROWSER_MODE__ = true;
     </script>
 
-    <!-- iOS PWA Configuration -->
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- iOS Browser Configuration -->
+    <meta name="apple-mobile-web-app-capable" content="no" />
+    <meta name="mobile-web-app-capable" content="no" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Flow Studio" />
 
