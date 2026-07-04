@@ -7,7 +7,9 @@ import { createGeminiJsonClient } from './lib/geminiJsonClient.mjs';
 
 const DEFAULT_OUTPUT_ROOT = '/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 待办规划';
 const DEFAULT_CLASSIFY_DATA_DIR = '/Users/kang/Documents/info/data/flow_todo_classification';
+const DEFAULT_REQUIRED_CONTEXT_PATH = '/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 必读数据库/AI 规划生活必读文件.md';
 const OUTPUT_ROOT = process.env.FLOW_PLANNER_OUTPUT_ROOT || DEFAULT_OUTPUT_ROOT;
+const REQUIRED_CONTEXT_PATH = process.env.FLOW_PLANNER_REQUIRED_CONTEXT_PATH || DEFAULT_REQUIRED_CONTEXT_PATH;
 const CLASSIFY_CACHE_PATH = process.env.FLOW_CLASSIFY_CACHE_PATH || path.join(
     process.env.FLOW_CLASSIFY_DATA_DIR || DEFAULT_CLASSIFY_DATA_DIR,
     'cache.json'
@@ -182,16 +184,24 @@ function readHistoryFrame() {
     }
 }
 
+function readRequiredContext() {
+    if (!fs.existsSync(REQUIRED_CONTEXT_PATH)) {
+        throw new Error(`Missing required planner context file: ${REQUIRED_CONTEXT_PATH}`);
+    }
+    return fs.readFileSync(REQUIRED_CONTEXT_PATH, 'utf8');
+}
+
 function buildSystemPrompt() {
     return `你是用户的每日待办规划器。你必须基于 Flow Studio 的完整历史待办、未完成待办、AI介入分类、主次矛盾分类，为用户生成第二天的待办清单规划。
 
 规划原则：
 1. 使用毛泽东《矛盾论》的主要矛盾方法：先抓当前阶段最能推动人生局面的任务，再安排次要维护任务。
 2. 明天计划必须现实、可执行，不要堆砌愿望。任务过多时必须主动舍弃。
-3. 输出必须是严格 JSON，不要输出 Markdown、解释或代码块。`;
+3. 用户会在必读文件里持续更新希望 AI 知道的长期信息、临时状态、偏好和约束；每天规划时必须优先结合这份必读文件。
+4. 输出必须是严格 JSON，不要输出 Markdown、解释或代码块。`;
 }
 
-function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode }) {
+function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode, requiredContext }) {
     const sortedTodos = [...todos]
         .sort((a, b) => {
             const aPending = isCompleted(a) ? 1 : 0;
@@ -208,6 +218,10 @@ function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnerg
     return JSON.stringify({
         task: '生成第二天的待办清单规划。只输出 JSON。',
         targetDate,
+        requiredContext: {
+            sourcePath: REQUIRED_CONTEXT_PATH,
+            content: requiredContext,
+        },
         energyMode: {
             value: selectedEnergyMode.value,
             label: selectedEnergyMode.label,
@@ -290,13 +304,14 @@ async function main() {
     const todos = await loadFlowTodos({ mode: 'all' });
     const stats = buildStats(todos);
     const historyFrame = readHistoryFrame();
+    const requiredContext = readRequiredContext();
     const client = createGeminiJsonClient();
 
-    console.log(`[planner] todos=${todos.length} pending=${stats.pending} targetDate=${targetDate} energy=${energyMode.value} model=${client.model} keyCount=${client.keyCount} keyKind=${client.keyKind} dryRun=${isDryRun}`);
+    console.log(`[planner] todos=${todos.length} pending=${stats.pending} targetDate=${targetDate} energy=${energyMode.value} contextBytes=${Buffer.byteLength(requiredContext, 'utf8')} model=${client.model} keyCount=${client.keyCount} keyKind=${client.keyKind} dryRun=${isDryRun}`);
 
     const plan = await client.callJson({
         system: buildSystemPrompt(),
-        user: buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode: energyMode }),
+        user: buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode: energyMode, requiredContext }),
         label: 'tomorrow planning',
         temperature: 0.7,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
@@ -316,6 +331,8 @@ async function main() {
         targetDate,
         energyMode: energyMode.value,
         energyLabel: energyMode.label,
+        requiredContextPath: REQUIRED_CONTEXT_PATH,
+        requiredContextBytes: Buffer.byteLength(requiredContext, 'utf8'),
         outputPath,
         pending: stats.pending,
         pendingMajor: stats.pendingMajor,

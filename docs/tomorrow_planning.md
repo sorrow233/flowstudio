@@ -34,11 +34,15 @@ AI 待办规划/
 
 读取内容包括：
 
+- AI 规划生活必读文件：
+  `/Users/kang/Library/Mobile Documents/iCloud~md~obsidian/Documents/绝对唯物/AI 管理/AI 必读数据库/AI 规划生活必读文件.md`
 - 全部历史待办
 - 当前未完成待办
 - AI 介入分类：`ai_done`、`ai_involved`、`user_done`
 - 矛盾分类：`major_conflict`、`minor_conflict`
 - 最近一次自动分类缓存中的人生阶段与主要矛盾判断框架
+
+必读文件会在每次运行时重新读取。你可以随时修改里面的内容，下一次规划会自动带入最新上下文。
 
 ## 定时任务
 
