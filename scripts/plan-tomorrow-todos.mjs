@@ -151,6 +151,78 @@ function compactTodo(todo, index) {
     };
 }
 
+function normalizePlanText(value) {
+    if (typeof value === 'string') return value.trim();
+    if (value && typeof value === 'object') {
+        return String(value.content || value.text || value.title || '').trim();
+    }
+    return '';
+}
+
+function normalizePlanSource(value, todoById, requiredContext) {
+    const item = value && typeof value === 'object' ? value : {};
+    const sourceTodoId = String(item.sourceTodoId || '').trim();
+    const sourceExcerpt = String(item.sourceExcerpt || '').replace(/\s+/g, ' ').trim();
+    const sourceType = String(item.sourceType || '').trim();
+    const normalizedRequiredContext = String(requiredContext || '').replace(/\s+/g, ' ');
+
+    if (sourceTodoId && todoById.has(sourceTodoId)) {
+        const todo = todoById.get(sourceTodoId);
+        return {
+            sourceType: 'flow_todo',
+            sourceTodoId,
+            sourceExcerpt: sourceExcerpt || truncate(todo.normalizedContent || todo.content, 180),
+            sourceLabel: `Flow 原待办 ${sourceTodoId}`,
+        };
+    }
+
+    if (sourceType === 'required_context' && sourceExcerpt && normalizedRequiredContext.includes(sourceExcerpt)) {
+        return {
+            sourceType: 'required_context',
+            sourceTodoId: '',
+            sourceExcerpt,
+            sourceLabel: 'AI 必读文件原文',
+        };
+    }
+
+    return {
+        sourceType: 'inferred',
+        sourceTodoId: '',
+        sourceExcerpt: '',
+        sourceLabel: 'AI 推断，无对应原文',
+    };
+}
+
+function normalizePlanItem(value, todoById, requiredContext) {
+    const content = normalizePlanText(value);
+    const source = normalizePlanSource(value, todoById, requiredContext);
+    const item = value && typeof value === 'object' ? value : {};
+
+    return {
+        content: content || '未命名任务',
+        why: String(item.why || '').trim(),
+        doneCriteria: String(item.doneCriteria || '').trim(),
+        ...source,
+    };
+}
+
+function normalizePlanSection(items, todoById, requiredContext) {
+    return (Array.isArray(items) ? items : [])
+        .map((item) => normalizePlanItem(item, todoById, requiredContext))
+        .filter((item) => item.content);
+}
+
+function normalizePlan(plan, { todos, requiredContext }) {
+    const todoById = new Map(todos.filter((todo) => todo.id).map((todo) => [todo.id, todo]));
+    return {
+        ...plan,
+        morning: normalizePlanSection(plan?.morning, todoById, requiredContext),
+        afternoon: normalizePlanSection(plan?.afternoon, todoById, requiredContext),
+        evening: normalizePlanSection(plan?.evening, todoById, requiredContext),
+        mustDo: normalizePlanSection(plan?.mustDo, todoById, requiredContext),
+    };
+}
+
 function buildStats(todos) {
     const pending = todos.filter((todo) => !isCompleted(todo));
     const stats = {
@@ -198,7 +270,12 @@ function buildSystemPrompt() {
 1. 使用毛泽东《矛盾论》的主要矛盾方法：先抓当前阶段最能推动人生局面的任务，再安排次要维护任务。
 2. 明天计划必须现实、可执行，不要堆砌愿望。任务过多时必须主动舍弃。
 3. 用户会在必读文件里持续更新希望 AI 知道的长期信息、临时状态、偏好和约束；每天规划时必须优先结合这份必读文件。
-4. 输出必须是严格 JSON，不要输出 Markdown、解释或代码块。`;
+4. 每一条上午、下午、晚上、必须完成任务都必须写清来源：
+   - 来自 Flow 原待办：sourceType="flow_todo"，必须填写 sourceTodoId，并尽量填写 sourceExcerpt。
+   - 来自必读文件原文：sourceType="required_context"，必须填写能在必读文件中找到的 sourceExcerpt。
+   - 只是你综合上下文做出的计划推断：sourceType="inferred"，sourceTodoId 和 sourceExcerpt 必须为空字符串。
+5. 不允许把推断任务伪装成有原文任务；没有对应原文就明确标记 inferred。
+6. 输出必须是严格 JSON，不要输出 Markdown、解释或代码块。`;
 }
 
 function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode, requiredContext }) {
@@ -232,13 +309,36 @@ function buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnerg
             targetDate: 'YYYY-MM-DD',
             title: 'string',
             mainLine: '明天最重要的一句话主线',
-            morning: ['上午必须推进的动作'],
-            afternoon: ['下午必须推进的动作'],
-            evening: ['晚上必须推进的动作'],
+            morning: [
+                {
+                    content: '上午必须推进的动作',
+                    sourceType: 'flow_todo|required_context|inferred',
+                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    sourceExcerpt: '对应原文片段，没有则为空字符串',
+                },
+            ],
+            afternoon: [
+                {
+                    content: '下午必须推进的动作',
+                    sourceType: 'flow_todo|required_context|inferred',
+                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    sourceExcerpt: '对应原文片段，没有则为空字符串',
+                },
+            ],
+            evening: [
+                {
+                    content: '晚上必须推进的动作',
+                    sourceType: 'flow_todo|required_context|inferred',
+                    sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    sourceExcerpt: '对应原文片段，没有则为空字符串',
+                },
+            ],
             mustDo: [
                 {
                     content: '待办动作',
+                    sourceType: 'flow_todo|required_context|inferred',
                     sourceTodoId: '对应 Flow todo id，没有则为空字符串',
+                    sourceExcerpt: '对应原文片段，没有则为空字符串',
                     why: '为什么明天必须做',
                     doneCriteria: '完成标准',
                 },
@@ -256,8 +356,24 @@ function listItems(items, renderItem) {
     return values.map(renderItem).join('\n') + '\n';
 }
 
+function renderSourceLine(item) {
+    if (item.sourceType === 'flow_todo') {
+        const suffix = item.sourceExcerpt ? `：${item.sourceExcerpt}` : '';
+        return `  - 来源：${item.sourceLabel}${suffix}`;
+    }
+    if (item.sourceType === 'required_context') {
+        return `  - 来源：${item.sourceLabel}：${item.sourceExcerpt}`;
+    }
+    return '  - 来源：AI 推断（无对应原文；完成时只勾选这份规划，不回写原待办）';
+}
+
+function renderPlanItem(item) {
+    return [`- [ ] ${item.content || '未命名任务'}`, renderSourceLine(item)].join('\n');
+}
+
 function renderTodoItem(item) {
     const lines = [`- [ ] ${item.content || '未命名任务'}`];
+    lines.push(renderSourceLine(item));
     if (item.why) lines.push(`  - 原因：${item.why}`);
     if (item.doneCriteria) lines.push(`  - 完成标准：${item.doneCriteria}`);
     return lines.join('\n');
@@ -278,13 +394,13 @@ ${plan.mainLine || plan.title || '先抓主要矛盾，少做低杠杆动作。'
 
 ## 上午
 
-${listItems(plan.morning, (item) => `- [ ] ${item}`)}
+${listItems(plan.morning, renderPlanItem)}
 ## 下午
 
-${listItems(plan.afternoon, (item) => `- [ ] ${item}`)}
+${listItems(plan.afternoon, renderPlanItem)}
 ## 晚上
 
-${listItems(plan.evening, (item) => `- [ ] ${item}`)}
+${listItems(plan.evening, renderPlanItem)}
 ## 必须完成
 
 ${listItems(plan.mustDo, renderTodoItem)}
@@ -309,13 +425,14 @@ async function main() {
 
     console.log(`[planner] todos=${todos.length} pending=${stats.pending} targetDate=${targetDate} energy=${energyMode.value} contextBytes=${Buffer.byteLength(requiredContext, 'utf8')} model=${client.model} keyCount=${client.keyCount} keyKind=${client.keyKind} dryRun=${isDryRun}`);
 
-    const plan = await client.callJson({
+    const rawPlan = await client.callJson({
         system: buildSystemPrompt(),
         user: buildUserPrompt({ targetDate, todos, stats, historyFrame, selectedEnergyMode: energyMode, requiredContext }),
         label: 'tomorrow planning',
         temperature: 0.7,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
     });
+    const plan = normalizePlan(rawPlan, { todos, requiredContext });
 
     const markdown = renderMarkdown(plan, { targetDate, generatedAt });
     const outputPath = getOutputPath(targetDate);
