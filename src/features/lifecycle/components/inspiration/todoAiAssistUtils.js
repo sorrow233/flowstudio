@@ -68,6 +68,31 @@ const TODO_CONFLICT_META = {
     },
 };
 
+const EMPTY_PLACEHOLDER = '（空）';
+
+const formatTodoTimestamp = (timestamp) => {
+    const numericValue = Number(timestamp);
+    const date = new Date(Number.isFinite(numericValue) ? numericValue : timestamp);
+    if (Number.isNaN(date.getTime())) return '未知时间';
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hour = String(date.getHours()).padStart(2, '0');
+    const minute = String(date.getMinutes()).padStart(2, '0');
+
+    return `${year}-${month}-${day} ${hour}:${minute}`;
+};
+
+const normalizeClipboardLineText = (value = '') => {
+    return normalizeIdeaTextForExport(value)
+        .replace(/\r\n?/g, '\n')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(' / ');
+};
+
 export const normalizeTodoAiAssistClass = (value = TODO_AI_CLASS_UNCLASSIFIED) => {
     if (value === 'ai_high' || value === 'ai_mid') return 'ai_involved';
     if (value === 'self') return 'user_done';
@@ -100,32 +125,45 @@ export const getTodoConflictMeta = (value = TODO_CONFLICT_CLASS_UNCLASSIFIED) =>
     return TODO_CONFLICT_META[normalizedValue] || TODO_CONFLICT_META[TODO_CONFLICT_CLASS_UNCLASSIFIED];
 };
 
-export const buildTodoAiClassClipboardText = (ideas = [], classValue = TODO_AI_CLASS_UNCLASSIFIED) => {
-    const meta = getTodoAiAssistMeta(classValue);
-    const lines = ideas
-        .filter((idea) => !idea?.completed && getTodoAiAssistClass(idea) === classValue)
-        .sort((a, b) => (a?.timestamp || 0) - (b?.timestamp || 0))
-        .map((idea, index) => {
-            const content = normalizeIdeaTextForExport(idea?.content || '');
-            return `${index + 1}. ${content || '（空）'}`;
-        });
+export const buildFullTodoClipboardText = ({
+    title = '待办清单',
+    ideas = [],
+    includeCompleted = false,
+} = {}) => {
+    const sortedIdeas = [...ideas]
+        .filter((idea) => includeCompleted || !idea?.completed)
+        .sort((a, b) => (a?.timestamp || 0) - (b?.timestamp || 0));
 
-    if (lines.length === 0) return '';
+    if (sortedIdeas.length === 0) return '';
 
-    return `${meta.label}（未完成）\n${lines.join('\n')}`;
-};
+    const blocks = sortedIdeas.map((idea, index) => {
+        const content = normalizeClipboardLineText(idea?.content || '') || EMPTY_PLACEHOLDER;
+        const note = normalizeClipboardLineText(idea?.note || '');
+        const aiMeta = getTodoAiAssistMeta(getTodoAiAssistClass(idea));
+        const conflictMeta = getTodoConflictMeta(getTodoConflictClass(idea));
+        const status = idea?.completed ? '已完成' : '未完成';
+        const createdAt = formatTodoTimestamp(idea?.timestamp || idea?.createdAt);
+        const subcategory = normalizeClipboardLineText(idea?.subcategory || '') || '未分组';
+        const source = normalizeClipboardLineText(idea?.source || '') || '手动/未知';
+        const id = normalizeClipboardLineText(idea?.id || '') || '无';
 
-export const buildTodoConflictClassClipboardText = (ideas = [], classValue = TODO_CONFLICT_CLASS_UNCLASSIFIED) => {
-    const meta = getTodoConflictMeta(classValue);
-    const lines = ideas
-        .filter((idea) => !idea?.completed && getTodoConflictClass(idea) === classValue)
-        .sort((a, b) => (a?.timestamp || 0) - (b?.timestamp || 0))
-        .map((idea, index) => {
-            const content = normalizeIdeaTextForExport(idea?.content || '');
-            return `${index + 1}. ${content || '（空）'}`;
-        });
+        const lines = [
+            `${index + 1}. ${content}`,
+            `   状态：${status}`,
+            `   添加时间：${createdAt}`,
+            `   子分类：${subcategory}`,
+            `   AI介入分类：${aiMeta.label}（${getTodoAiAssistClass(idea)}）`,
+            `   主次矛盾分类：${conflictMeta.label}（${getTodoConflictClass(idea)}）`,
+            `   来源：${source}`,
+            `   ID：${id}`,
+        ];
 
-    if (lines.length === 0) return '';
+        if (note) {
+            lines.push(`   随记：${note}`);
+        }
 
-    return `${meta.label}（未完成）\n${lines.join('\n')}`;
+        return lines.join('\n');
+    });
+
+    return `${title}\n数量：${sortedIdeas.length}\n\n${blocks.join('\n\n')}`;
 };

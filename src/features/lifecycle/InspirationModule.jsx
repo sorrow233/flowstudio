@@ -38,8 +38,7 @@ import {
     groupTodoIdeasByDay,
 } from './components/inspiration/inspirationListUtils';
 import {
-    buildTodoAiClassClipboardText,
-    buildTodoConflictClassClipboardText,
+    buildFullTodoClipboardText,
     getTodoAiAssistClass,
     getTodoAiAssistMeta,
     getTodoConflictClass,
@@ -638,11 +637,11 @@ const InspirationModule = () => {
             .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
     }, [ideas]);
 
-    const pendingTodoNumberedText = useMemo(() => {
-        return pendingTodoIdeas
-            .map((idea, index) => `${index + 1}. ${normalizeIdeaTextForExport(idea.content)}`)
-            .filter(Boolean)
-            .join('\n');
+    const pendingTodoFullClipboardText = useMemo(() => {
+        return buildFullTodoClipboardText({
+            title: '所有未完成待办完整信息',
+            ideas: pendingTodoIdeas,
+        });
     }, [pendingTodoIdeas]);
 
     const unclassifiedTodoNumberedText = useMemo(() => {
@@ -846,12 +845,12 @@ const InspirationModule = () => {
 
     const handleCopyPendingTodos = useCallback(async () => {
         setAiAssistTab('todo');
-        if (!pendingTodoNumberedText) {
+        if (!pendingTodoFullClipboardText) {
             setAiImportError('当前没有未办清单可复制。');
             return;
         }
 
-        const success = await copyTextToClipboard(pendingTodoNumberedText);
+        const success = await copyTextToClipboard(pendingTodoFullClipboardText);
         if (success) {
             setIsTodoCopied(true);
             setTimeout(() => setIsTodoCopied(false), 1500);
@@ -859,7 +858,7 @@ const InspirationModule = () => {
         } else {
             setAiImportError('未办清单复制失败，请手动复制。');
         }
-    }, [copyTextToClipboard, pendingTodoNumberedText]);
+    }, [copyTextToClipboard, pendingTodoFullClipboardText]);
 
     const handleCopyClassifyPrompt = useCallback(async () => {
         setAiAssistTab('classify');
@@ -1237,11 +1236,11 @@ const InspirationModule = () => {
             .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
     }, [subcategoryFilteredTodoIdeas]);
 
-    const subcategoryPendingTodoNumberedText = useMemo(() => {
-        return subcategoryPendingTodoIdeas
-            .map((idea, index) => `${index + 1}. ${normalizeIdeaTextForExport(idea.content)}`)
-            .filter(Boolean)
-            .join('\n');
+    const subcategoryPendingTodoFullClipboardText = useMemo(() => {
+        return buildFullTodoClipboardText({
+            title: '所有未完成待办完整信息',
+            ideas: subcategoryPendingTodoIdeas,
+        });
     }, [subcategoryPendingTodoIdeas]);
 
     const todoAiFilterCounts = useMemo(() => {
@@ -1323,7 +1322,13 @@ const InspirationModule = () => {
     const handleCopyTodoAiClassList = useCallback(async (aiClass) => {
         const targetClass = aiClass || TODO_AI_CLASS_UNCLASSIFIED;
         const meta = getTodoAiAssistMeta(targetClass);
-        const clipboardText = buildTodoAiClassClipboardText(subcategoryFilteredTodoIdeas, targetClass);
+        const targetIdeas = subcategoryFilteredTodoIdeas.filter((idea) => (
+            !idea.completed && getTodoAiAssistClass(idea) === targetClass
+        ));
+        const clipboardText = buildFullTodoClipboardText({
+            title: `${meta.label}未完成待办完整信息`,
+            ideas: targetIdeas,
+        });
 
         if (!clipboardText) {
             toast.info(`“${meta.label}”暂无未完成待办可复制`, {
@@ -1335,10 +1340,7 @@ const InspirationModule = () => {
 
         const success = await copyTextToClipboard(clipboardText);
         if (success) {
-            const targetCount = subcategoryFilteredTodoIdeas.filter((idea) => (
-                !idea.completed && getTodoAiAssistClass(idea) === targetClass
-            )).length;
-            toast.success(`已复制“${meta.label}”未完成清单（${targetCount} 条）`, {
+            toast.success(`已复制“${meta.label}”未完成完整信息（${targetIdeas.length} 条）`, {
                 duration: 1400,
                 position: 'bottom-center',
             });
@@ -1354,7 +1356,13 @@ const InspirationModule = () => {
     const handleCopyTodoConflictClassList = useCallback(async (conflictClass) => {
         const targetClass = conflictClass || TODO_CONFLICT_CLASS_UNCLASSIFIED;
         const meta = getTodoConflictMeta(targetClass);
-        const clipboardText = buildTodoConflictClassClipboardText(subcategoryFilteredTodoIdeas, targetClass);
+        const targetIdeas = subcategoryFilteredTodoIdeas.filter((idea) => (
+            !idea.completed && getTodoConflictClass(idea) === targetClass
+        ));
+        const clipboardText = buildFullTodoClipboardText({
+            title: `${meta.label}未完成待办完整信息`,
+            ideas: targetIdeas,
+        });
 
         if (!clipboardText) {
             toast.info(`“${meta.label}”暂无未完成待办可复制`, {
@@ -1366,10 +1374,7 @@ const InspirationModule = () => {
 
         const success = await copyTextToClipboard(clipboardText);
         if (success) {
-            const targetCount = subcategoryFilteredTodoIdeas.filter((idea) => (
-                !idea.completed && getTodoConflictClass(idea) === targetClass
-            )).length;
-            toast.success(`已复制“${meta.label}”未完成清单（${targetCount} 条）`, {
+            toast.success(`已复制“${meta.label}”未完成完整信息（${targetIdeas.length} 条）`, {
                 duration: 1400,
                 position: 'bottom-center',
             });
@@ -1384,9 +1389,11 @@ const InspirationModule = () => {
 
     const handleCopyTodoFilterList = useCallback(async (filterValue) => {
         if (filterValue === 'all') {
-            const allTodoText = buildNumberedIdeaClipboardText(
-                [...subcategoryFilteredTodoIdeas].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
-            );
+            const allTodoText = buildFullTodoClipboardText({
+                title: '全部待办完整信息',
+                ideas: subcategoryFilteredTodoIdeas,
+                includeCompleted: true,
+            });
 
             if (!allTodoText) {
                 toast.info('当前没有待办可复制', {
@@ -1398,7 +1405,7 @@ const InspirationModule = () => {
 
             const success = await copyTextToClipboard(allTodoText);
             if (success) {
-                toast.success(`已复制全部待办（${subcategoryFilteredTodoIdeas.length} 条）`, {
+                toast.success(`已复制全部待办完整信息（${subcategoryFilteredTodoIdeas.length} 条）`, {
                     duration: 1400,
                     position: 'bottom-center',
                 });
@@ -1413,7 +1420,7 @@ const InspirationModule = () => {
         }
 
         if (filterValue === TODO_AI_FILTER_PENDING) {
-            if (!subcategoryPendingTodoNumberedText) {
+            if (!subcategoryPendingTodoFullClipboardText) {
                 toast.info('当前没有未完成待办可复制', {
                     duration: 1400,
                     position: 'bottom-center',
@@ -1421,9 +1428,9 @@ const InspirationModule = () => {
                 return;
             }
 
-            const success = await copyTextToClipboard(subcategoryPendingTodoNumberedText);
+            const success = await copyTextToClipboard(subcategoryPendingTodoFullClipboardText);
             if (success) {
-                toast.success(`已复制所有未完成清单（${subcategoryPendingTodoIdeas.length} 条）`, {
+                toast.success(`已复制所有未完成完整信息（${subcategoryPendingTodoIdeas.length} 条）`, {
                     duration: 1400,
                     position: 'bottom-center',
                 });
@@ -1442,17 +1449,16 @@ const InspirationModule = () => {
         copyTextToClipboard,
         handleCopyTodoAiClassList,
         subcategoryPendingTodoIdeas.length,
-        subcategoryPendingTodoNumberedText,
+        subcategoryPendingTodoFullClipboardText,
         subcategoryFilteredTodoIdeas,
     ]);
 
     const handleCopyTodoConflictFilterList = useCallback(async (filterValue) => {
         if (filterValue === 'all') {
-            const conflictTodoText = buildNumberedIdeaClipboardText(
-                [...subcategoryFilteredTodoIdeas]
-                    .filter((idea) => !idea.completed)
-                    .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
-            );
+            const conflictTodoText = buildFullTodoClipboardText({
+                title: '矛盾维度未完成待办完整信息',
+                ideas: subcategoryPendingTodoIdeas,
+            });
 
             if (!conflictTodoText) {
                 toast.info('当前没有未完成待办可复制', {
@@ -1464,7 +1470,7 @@ const InspirationModule = () => {
 
             const success = await copyTextToClipboard(conflictTodoText);
             if (success) {
-                toast.success(`已复制矛盾维度未完成清单（${subcategoryPendingTodoIdeas.length} 条）`, {
+                toast.success(`已复制矛盾维度未完成完整信息（${subcategoryPendingTodoIdeas.length} 条）`, {
                     duration: 1400,
                     position: 'bottom-center',
                 });
