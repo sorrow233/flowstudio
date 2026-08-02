@@ -25,9 +25,9 @@ const TimelineButton = ({ active, count, label, level, onClick }) => {
         week: active ? 'w-5' : 'w-2 group-hover:w-4',
     };
     const labelSizes = {
-        year: 'text-[13px] tracking-[0.18em]',
-        month: 'text-[11px] tracking-[0.12em]',
-        week: 'text-[10px] tracking-[0.08em]',
+        year: 'text-[14px] font-medium tracking-[0.08em]',
+        month: 'text-[12px] font-medium tracking-[0.04em]',
+        week: 'text-[11px] font-normal tracking-[0.02em]',
     };
 
     return (
@@ -37,16 +37,16 @@ const TimelineButton = ({ active, count, label, level, onClick }) => {
             aria-current={active ? 'true' : 'false'}
             aria-label={`${label}，${count}`}
             title={`${label} · ${count}`}
-            className={`group flex min-h-8 w-full items-center text-left transition-colors ${active
-                ? 'text-pink-500 dark:text-pink-300'
-                : 'text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300'
+            className={`inspiration-timeline-button group flex min-h-9 w-full items-center text-left transition-colors ${active
+                ? 'text-pink-400 dark:text-pink-300'
+                : 'text-slate-300 hover:text-pink-300 dark:text-slate-600 dark:hover:text-pink-300'
                 }`}
         >
             <span
                 aria-hidden="true"
-                className={`inspiration-timeline-line h-px flex-none bg-current transition-[width] duration-300 ${lineWidths[level]}`}
+                className={`inspiration-timeline-line h-px flex-none rounded-full bg-current transition-[width] duration-300 ${lineWidths[level]}`}
             />
-            <span className={`inspiration-timeline-label ml-2 whitespace-nowrap font-mono ${labelSizes[level]}`}>
+            <span className={`inspiration-timeline-label ml-2.5 whitespace-nowrap ${labelSizes[level]}`}>
                 {label}
             </span>
         </button>
@@ -193,7 +193,7 @@ const InspirationTimelineRail = ({
                 aria-label={`${timelineLabel}：${activeLabel}`}
             >
                 <CalendarDays size={15} style={{ color: accentHex }} />
-                <span className="max-w-[7rem] truncate">{activeLabel}</span>
+                <span className="inspiration-timeline-label max-w-[7rem] truncate">{activeLabel}</span>
             </button>
 
             {typeof document !== 'undefined' && createPortal(

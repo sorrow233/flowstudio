@@ -6,6 +6,19 @@
     display: inline-flex;
 }
 
+.inspiration-timeline-label {
+    font-family: "Avenir Next Rounded", "Hiragino Maru Gothic ProN", "Yuanti SC", "PingFang SC", "Outfit", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    transition: color 220ms ease, transform 260ms ease;
+}
+
+.inspiration-timeline-button:hover .inspiration-timeline-label,
+.inspiration-timeline-button:focus-visible .inspiration-timeline-label,
+.inspiration-timeline-button[aria-current="true"] .inspiration-timeline-label {
+    transform: translateX(0.12rem);
+}
+
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
     .inspiration-timeline-desktop {
         display: flex;
