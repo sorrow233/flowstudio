@@ -90,6 +90,14 @@ export default {
         emptyState: 'No inspirations yet, record your first idea',
         ideaDeleted: 'Idea deleted',
         cmdEnter: 'CMD + ENTER',
+        searchPlaceholder: 'Search {count} items in this category',
+        searchResultCount: '{count} found',
+        searchClear: 'Clear search',
+        searchNoResults: 'No close matches. Try a shorter or related keyword.',
+        timelineTitle: 'Timeline',
+        timelineAll: 'All time',
+        timelineMonthSuffix: ' mo',
+        timelineNoResults: 'No items in this period match the current filters.',
     },
 
     blueprint: {

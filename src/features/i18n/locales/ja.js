@@ -89,6 +89,14 @@ export default {
         emptyState: 'インスピレーションはまだありません。最初のアイデアを記録しましょう。',
         ideaDeleted: 'インスピレーションを削除しました',
         cmdEnter: 'CMD + ENTER',
+        searchPlaceholder: 'このカテゴリの{count}件を検索',
+        searchResultCount: '{count}件',
+        searchClear: '検索をクリア',
+        searchNoResults: '一致する内容がありません。短いキーワードや類似語をお試しください。',
+        timelineTitle: '時間目次',
+        timelineAll: 'すべての期間',
+        timelineMonthSuffix: '月',
+        timelineNoResults: 'この期間に現在の条件と一致する内容はありません。',
     },
 
     blueprint: {

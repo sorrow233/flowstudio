@@ -89,6 +89,14 @@ export default {
         emptyState: '영감이 없습니다. 첫 번째 아이디어를 기록해 보세요.',
         ideaDeleted: '영감이 삭제되었습니다',
         cmdEnter: 'CMD + ENTER',
+        searchPlaceholder: '이 분류의 {count}개 항목 검색',
+        searchResultCount: '{count}개',
+        searchClear: '검색 지우기',
+        searchNoResults: '일치하는 내용이 없습니다. 더 짧거나 비슷한 키워드를 사용해 보세요.',
+        timelineTitle: '시간 목차',
+        timelineAll: '전체 기간',
+        timelineMonthSuffix: '월',
+        timelineNoResults: '이 기간에는 현재 필터와 일치하는 내용이 없습니다.',
     },
 
     blueprint: {

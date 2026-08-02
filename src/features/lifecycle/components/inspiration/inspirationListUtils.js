@@ -24,13 +24,6 @@ const getWeekRange = (timestamp) => {
     };
 };
 
-const getWeekLabel = (weekStart) => {
-    const monthStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1);
-    const weekNum = Math.ceil((weekStart.getDate() + monthStart.getDay() - 1) / 7);
-    const weekNames = ['第一周', '第二周', '第三周', '第四周', '第五周', '第六周'];
-    return weekNames[weekNum - 1] || `${weekNum}周`;
-};
-
 export const splitIdeasByRecencyAndWeek = (ideas = [], now = Date.now()) => {
     const recentIdeas = [];
     const weekGroupMap = new Map();
@@ -132,36 +125,6 @@ export const limitRecentAndWeeklyIdeaGroups = ({
         visibleRecentIdeas,
         visibleWeeklyIdeaGroups,
     };
-};
-
-export const buildGroupedWeekNavigation = (ideas = []) => {
-    const weekGroups = splitIdeasByRecencyAndWeek(ideas).weeklyIdeaGroups;
-    const groups = {};
-
-    weekGroups.forEach((week) => {
-        const year = week.start.getFullYear();
-        const month = week.start.getMonth() + 1;
-
-        if (!groups[year]) groups[year] = {};
-        if (!groups[year][month]) groups[year][month] = [];
-
-        groups[year][month].push({
-            ...week,
-            label: getWeekLabel(week.start),
-        });
-    });
-
-    return Object.entries(groups)
-        .sort((a, b) => Number(b[0]) - Number(a[0]))
-        .map(([year, months]) => ({
-            year,
-            months: Object.entries(months)
-                .sort((a, b) => Number(b[0]) - Number(a[0]))
-                .map(([month, weeks]) => ({
-                    month,
-                    weeks: weeks.sort((a, b) => b.key - a.key),
-                })),
-        }));
 };
 
 export const formatTodoDayLabel = (date, now = new Date()) => {

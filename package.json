@@ -1,12 +1,13 @@
 {
     "name": "flow-studio",
     "private": true,
-    "version": "2.10.15",
+    "version": "2.11.0",
     "type": "module",
     "scripts": {
         "dev": "vite",
         "build": "vite build",
         "preview": "vite preview",
+        "test": "node --test tests/*.test.mjs",
         "generate:sitemap": "node scripts/generate-sitemap.js",
         "deploy:main": "npm run generate:sitemap && npm run build && npx wrangler pages deploy dist --project-name flow-studio --branch main --commit-dirty=true --commit-message \"${CF_PAGES_COMMIT_MESSAGE:-Flow Studio deploy}\"",
         "plan:tomorrow": "node scripts/plan-tomorrow-todos.mjs --energy=medium",

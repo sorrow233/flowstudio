@@ -93,6 +93,14 @@ export default {
         archiveSubtitle: '暂存的灵感碎片，点击标题返回',
         emptyArchive: '存档箱是空的',
         cmdEnter: 'CMD + ENTER',
+        searchPlaceholder: '搜索当前分类的 {count} 条内容',
+        searchResultCount: '{count} 条',
+        searchClear: '清除搜索',
+        searchNoResults: '没有找到匹配的内容，试试更短或相近的关键词',
+        timelineTitle: '时间目录',
+        timelineAll: '全部时间',
+        timelineMonthSuffix: '月',
+        timelineNoResults: '这个时期没有符合当前筛选条件的内容',
     },
 
     blueprint: {

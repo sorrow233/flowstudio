@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
-import { ArrowRight, Lightbulb, X, Calendar, ListChecks, Sparkles, Copy } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useTransition } from 'react';
+import { ArrowRight, Lightbulb, X, ListChecks, Sparkles, Copy } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +19,8 @@ import InspirationSubcategoryFilter from './components/inspiration/InspirationSu
 import InspirationSelectionToolbar from './components/inspiration/InspirationSelectionToolbar';
 import InspirationComposer from './components/inspiration/InspirationComposer';
 import InspirationIdeaList from './components/inspiration/InspirationIdeaList';
+import InspirationSearchBar from './components/inspiration/InspirationSearchBar';
+import InspirationTimelineRail from './components/inspiration/InspirationTimelineRail';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import {
     buildCategoryExportText,
@@ -33,10 +35,15 @@ import {
 } from './components/inspiration/ideaClipboardUtils';
 import { hexToRgba, resolveCategoryAccentHex } from './components/inspiration/categoryThemeUtils';
 import { useIOSStandalone } from '../../hooks/useIOSStandalone';
+import { groupTodoIdeasByDay } from './components/inspiration/inspirationListUtils';
 import {
-    buildGroupedWeekNavigation,
-    groupTodoIdeasByDay,
-} from './components/inspiration/inspirationListUtils';
+    buildIdeaSearchIndex,
+    buildIdeaTimeline,
+    createTimelinePeriodKey,
+    filterIdeasByTimelinePeriod,
+    normalizeIdeaSearchQuery,
+    searchIdeaIndex,
+} from './components/inspiration/ideaDiscoveryUtils';
 import {
     buildFullTodoClipboardText,
     getTodoAiAssistClass,
@@ -201,7 +208,6 @@ const InspirationModule = () => {
     useImportQueue(user?.uid, addIdeasBatch, ideas, getNextAutoColorIndex, isReady);
 
     const [copiedId, setCopiedId] = useState(null);
-    const [showWeekSelector, setShowWeekSelector] = useState(false);
     const [deletedIdeas, setDeletedIdeas] = useState([]);
     const [selectedCategory, setSelectedCategory] = useState(() => routeCategoryId || 'note'); // 分类状态
     const [selectedSubcategory, setSelectedSubcategory] = useState(INSPIRATION_SUBCATEGORY_FILTER_ALL);
@@ -209,6 +215,8 @@ const InspirationModule = () => {
     const [selectedIdeaIds, setSelectedIdeaIds] = useState([]); // 已选中的 ID
     const [todoAiFilter, setTodoAiFilter] = useState('all');
     const [todoConflictFilter, setTodoConflictFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [activeTimelinePeriod, setActiveTimelinePeriod] = useState(null);
     const [, startCategoryTransition] = useTransition();
     const [isAiImportOpen, setIsAiImportOpen] = useState(false);
     const [aiImportText, setAiImportText] = useState('');
@@ -334,7 +342,6 @@ const InspirationModule = () => {
         startCategoryTransition(() => {
             setSelectedCategory((prev) => (prev === categoryId ? prev : categoryId));
             setSelectedSubcategory(INSPIRATION_SUBCATEGORY_FILTER_ALL);
-            setShowWeekSelector(false);
         });
 
         if (routeCategoryId !== categoryId || location.pathname !== targetPath) {
@@ -352,7 +359,6 @@ const InspirationModule = () => {
             startCategoryTransition(() => {
                 setSelectedCategory((prev) => (prev === routeCategoryId ? prev : routeCategoryId));
                 setSelectedSubcategory(INSPIRATION_SUBCATEGORY_FILTER_ALL);
-                setShowWeekSelector(false);
             });
             return;
         }
@@ -364,6 +370,11 @@ const InspirationModule = () => {
             handleSelectCategory(fallback.id);
         }
     }, [categories, handleSelectCategory, hasLoadedSyncedCategories, routeCategoryId, startCategoryTransition]);
+
+    useEffect(() => {
+        setSearchQuery('');
+        setActiveTimelinePeriod(null);
+    }, [selectedCategory]);
 
     // Ensure selected category remains valid even after category removal
     useEffect(() => {
@@ -1517,34 +1528,49 @@ const InspirationModule = () => {
         return [...filterIdeasBySelectedSubcategory(selectedCategoryIdeas)].reverse();
     }, [selectedCategory, filteredTodoIdeas, filterIdeasBySelectedSubcategory, selectedCategoryIdeas]);
 
+    const deferredSearchQuery = useDeferredValue(searchQuery);
+    const ideaSearchIndex = useMemo(
+        () => buildIdeaSearchIndex(sortedIdeas, selectedCategorySubcategories),
+        [selectedCategorySubcategories, sortedIdeas]
+    );
+    const searchedIdeas = useMemo(
+        () => searchIdeaIndex(ideaSearchIndex, deferredSearchQuery),
+        [deferredSearchQuery, ideaSearchIndex]
+    );
+    const timeline = useMemo(
+        () => buildIdeaTimeline(selectedCategoryIdeas),
+        [selectedCategoryIdeas]
+    );
+    const discoveredIdeas = useMemo(
+        () => filterIdeasByTimelinePeriod(searchedIdeas, activeTimelinePeriod),
+        [activeTimelinePeriod, searchedIdeas]
+    );
+
     // 代办分类按天分组数据
     const todosByDay = useMemo(() => {
         if (selectedCategory !== 'todo') return [];
-        return groupTodoIdeasByDay(filteredTodoIdeas);
-    }, [filteredTodoIdeas, selectedCategory]);
+        return groupTodoIdeasByDay(discoveredIdeas);
+    }, [discoveredIdeas, selectedCategory]);
 
-    const visibleIdeaCount = useMemo(() => {
-        if (selectedCategory === 'todo') return filteredTodoIdeas.length;
-        return sortedIdeas.length;
-    }, [selectedCategory, filteredTodoIdeas.length, sortedIdeas.length]);
+    const visibleIdeaCount = discoveredIdeas.length;
+    const normalizedSearchQuery = normalizeIdeaSearchQuery(searchQuery);
+    const isSearchPending = normalizedSearchQuery !== normalizeIdeaSearchQuery(deferredSearchQuery);
+    const emptyListLabel = normalizedSearchQuery
+        ? t('inspiration.searchNoResults', '没有找到匹配的内容，试试更短或相近的关键词')
+        : activeTimelinePeriod
+            ? t('inspiration.timelineNoResults', '这个时期没有符合当前筛选条件的内容')
+            : t('inspiration.emptyState');
     const ideaRenderScopeKey = useMemo(
-        () => `${selectedCategory}:${selectedSubcategory}:${todoAiFilter}:${todoConflictFilter}`,
-        [selectedCategory, selectedSubcategory, todoAiFilter, todoConflictFilter]
+        () => [
+            selectedCategory,
+            selectedSubcategory,
+            todoAiFilter,
+            todoConflictFilter,
+            normalizeIdeaSearchQuery(deferredSearchQuery),
+            createTimelinePeriodKey(activeTimelinePeriod),
+        ].join(':'),
+        [activeTimelinePeriod, deferredSearchQuery, selectedCategory, selectedSubcategory, todoAiFilter, todoConflictFilter]
     );
-
-    // Extract all available weeks for navigation, grouped by Year and Month
-    const groupedWeeks = useMemo(() => {
-        if (!showWeekSelector) return [];
-        return buildGroupedWeekNavigation(sortedIdeas);
-    }, [showWeekSelector, sortedIdeas]);
-
-    const scrollToWeek = (weekKey) => {
-        const element = document.getElementById(`week-${weekKey}`);
-        if (element) {
-            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setShowWeekSelector(false);
-        }
-    };
 
     return (
         <div className="max-w-4xl mx-auto pt-14 px-6 md:px-10 pb-32 overflow-x-hidden overscroll-x-none">
@@ -1702,15 +1728,40 @@ const InspirationModule = () => {
                         </div>
                     )}
 
+                    <div className="mb-6 flex items-center gap-2 px-2">
+                        <InspirationSearchBar
+                            query={searchQuery}
+                            totalCount={sortedIdeas.length}
+                            matchCount={discoveredIdeas.length}
+                            isSearching={isSearchPending}
+                            placeholder={t('inspiration.searchPlaceholder', '搜索当前分类的 {count} 条内容')}
+                            resultLabel={t('inspiration.searchResultCount', '{count} 条')}
+                            clearLabel={t('inspiration.searchClear', '清除搜索')}
+                            onChange={setSearchQuery}
+                        />
+                        <InspirationTimelineRail
+                            timeline={timeline}
+                            activePeriod={activeTimelinePeriod}
+                            accentHex={selectedCategoryAccentHex}
+                            categoryLabel={selectedCategoryTitle}
+                            closeLabel={t('common.close', '关闭')}
+                            monthSuffix={t('inspiration.timelineMonthSuffix', '月')}
+                            timelineLabel={t('inspiration.timelineTitle', '时间目录')}
+                            allTimeLabel={t('inspiration.timelineAll', '全部时间')}
+                            onSelect={setActiveTimelinePeriod}
+                        />
+                    </div>
+
                     {/* List Section */}
                     <div className={`relative min-h-[400px] ${hasActiveSelectionToolbar ? (isIOS ? 'pb-[240px] md:pb-32' : 'pb-32 md:pb-32') : ''}`}>
                         <InspirationIdeaList
                             key={ideaRenderScopeKey}
                             selectedCategory={selectedCategory}
                             renderScopeKey={ideaRenderScopeKey}
-                            sortedIdeas={sortedIdeas}
+                            sortedIdeas={discoveredIdeas}
                             todosByDay={todosByDay}
                             visibleIdeaCount={visibleIdeaCount}
+                            emptyStateText={emptyListLabel}
                             categoryConfigList={categoryConfigList}
                             selectedCategoryDividerLineStyle={selectedCategoryDividerLineStyle}
                             selectedCategoryDividerTextStyle={selectedCategoryDividerTextStyle}
@@ -2213,103 +2264,6 @@ const InspirationModule = () => {
                     </motion.div>
                 )}
             </AnimatePresence>
-
-            {/* Week Selector Modal */}
-            < AnimatePresence >
-                {showWeekSelector && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-white/40 dark:bg-black/40 backdrop-blur-xl"
-                        onClick={() => setShowWeekSelector(false)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                            className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-[2.5rem] shadow-2xl border border-white/20 dark:border-gray-800 overflow-hidden"
-                            onClick={e => e.stopPropagation()}
-                        >
-                            <div className="p-8">
-                                <div className="flex items-center justify-between mb-8">
-                                    <div>
-                                        <h3 className="text-xl font-light text-gray-900 dark:text-white mb-1">选择周区间</h3>
-                                        <p className="text-xs text-gray-400 dark:text-gray-500 font-light">快速跳转到历史灵感</p>
-                                    </div>
-                                    <button
-                                        onClick={() => setShowWeekSelector(false)}
-                                        className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors group"
-                                    >
-                                        <X size={20} className="text-gray-400 group-hover:text-pink-500 transition-colors" />
-                                    </button>
-                                </div>
-
-                                <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                                    {groupedWeeks.map((yearGroup) => (
-                                        <div key={yearGroup.year} className="space-y-4">
-                                            {groupedWeeks.length > 1 && (
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] font-bold text-pink-400 bg-pink-50 dark:bg-pink-900/30 px-2 py-0.5 rounded uppercase tracking-tighter">
-                                                        {yearGroup.year}
-                                                    </span>
-                                                    <div className="h-px flex-1 bg-gray-100 dark:bg-gray-800" />
-                                                </div>
-                                            )}
-
-                                            {yearGroup.months.map((monthGroup) => {
-                                                const SOLAR_TERMS = [
-                                                    ['小寒', '大寒'], ['立春', '雨水'], ['惊蛰', '春分'],
-                                                    ['清明', '谷雨'], ['立夏', '小满'], ['芒种', '夏至'],
-                                                    ['小暑', '大暑'], ['立秋', '处暑'], ['白露', '秋分'],
-                                                    ['寒露', '霜降'], ['立冬', '小雪'], ['大雪', '冬至']
-                                                ];
-                                                const terms = SOLAR_TERMS[parseInt(monthGroup.month) - 1] || [];
-
-                                                return (
-                                                    <div key={monthGroup.month} className="space-y-2">
-                                                        <div className="flex items-center justify-between px-2">
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                                                                    {monthGroup.month}月
-                                                                </span>
-                                                                <span className="text-[10px] text-gray-400 dark:text-gray-500 font-light mt-0.5">
-                                                                    · {terms.join(' ')}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-
-                                                        <div className="grid grid-cols-2 gap-2">
-                                                            {monthGroup.weeks.map((week) => (
-                                                                <button
-                                                                    key={week.key}
-                                                                    onClick={() => scrollToWeek(week.key)}
-                                                                    className="text-center p-3 rounded-2xl bg-gray-50/50 dark:bg-gray-800/30 hover:bg-pink-50 dark:hover:bg-pink-900/40 group transition-all duration-300 border border-transparent hover:border-pink-100 dark:hover:border-pink-800/50 flex flex-col justify-center min-h-[50px]"
-                                                                >
-                                                                    <div className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-pink-600 dark:group-hover:text-pink-300">
-                                                                        {week.start.getDate()} - {week.end.getDate()}日
-                                                                    </div>
-                                                                </button>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    ))}
-
-                                    {groupedWeeks.length === 0 && (
-                                        <div className="py-12 text-center">
-                                            <Calendar className="mx-auto text-gray-200 dark:text-gray-800 mb-2" size={32} />
-                                            <p className="text-gray-400 font-light text-sm italic">暂无历史灵感回顾</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence >
 
             <InspirationSelectionToolbar
                 isVisible={hasActiveSelectionToolbar}

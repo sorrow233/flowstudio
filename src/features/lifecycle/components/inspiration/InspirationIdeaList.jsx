@@ -18,6 +18,7 @@ const InspirationIdeaList = ({
     sortedIdeas,
     todosByDay,
     visibleIdeaCount,
+    emptyStateText,
     categoryConfigList,
     selectedCategoryDividerLineStyle,
     selectedCategoryDividerTextStyle,
@@ -189,7 +190,7 @@ const InspirationIdeaList = ({
                         <Lightbulb className="text-gray-300 dark:text-gray-600" size={24} />
                     </div>
                     <p className="text-gray-400 dark:text-gray-500 text-sm font-light tracking-wide">
-                        {t('inspiration.emptyState')}
+                        {emptyStateText || t('inspiration.emptyState')}
                     </p>
                 </motion.div>
             )}

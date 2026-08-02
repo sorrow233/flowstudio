@@ -1,0 +1,24 @@
+.inspiration-timeline-desktop {
+    display: none;
+}
+
+.inspiration-timeline-mobile-trigger {
+    display: inline-flex;
+}
+
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+    .inspiration-timeline-desktop {
+        display: flex;
+    }
+
+    .inspiration-timeline-mobile-trigger {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inspiration-timeline-line,
+    .inspiration-timeline-label {
+        transition: none !important;
+    }
+}
