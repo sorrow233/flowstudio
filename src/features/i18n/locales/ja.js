@@ -92,6 +92,8 @@ export default {
         searchPlaceholder: 'このカテゴリの{count}件を検索',
         searchResultCount: '{count}件',
         searchClear: '検索をクリア',
+        searchOpen: '検索を開く',
+        searchClose: '検索を閉じてクリア',
         searchNoResults: '一致する内容がありません。短いキーワードや類似語をお試しください。',
         timelineTitle: '時間目次',
         timelineAll: 'すべての期間',

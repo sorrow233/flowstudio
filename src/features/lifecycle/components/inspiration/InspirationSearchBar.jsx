@@ -1,73 +1,154 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Search, X } from 'lucide-react';
+import { hexToRgba } from './categoryThemeUtils';
+import './inspiration-discovery.css';
 
 const replaceCount = (template, count) => String(template || '').replace('{count}', count);
 
 const InspirationSearchBar = ({
+    accentHex = '#f472b6',
+    closeLabel,
     isSearching,
     matchCount,
     onChange,
+    openLabel,
     placeholder,
     query,
     resultLabel,
     totalCount,
-    clearLabel,
 }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
     const inputRef = useRef(null);
+    const prefersReducedMotion = useReducedMotion();
+
+    const expandSearch = useCallback(() => {
+        setIsExpanded(true);
+    }, []);
+
+    const collapseSearch = useCallback(() => {
+        onChange('');
+        setIsExpanded(false);
+    }, [onChange]);
+
+    useEffect(() => {
+        if (!isExpanded) return undefined;
+        const frameId = window.requestAnimationFrame(() => inputRef.current?.focus());
+        return () => window.cancelAnimationFrame(frameId);
+    }, [isExpanded]);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
-            if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
             const target = event.target;
-            if (
+            const isEditing = (
                 target instanceof HTMLInputElement
                 || target instanceof HTMLTextAreaElement
                 || target?.isContentEditable
-            ) return;
+            );
 
-            event.preventDefault();
-            inputRef.current?.focus();
+            if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditing) {
+                event.preventDefault();
+                if (isExpanded) {
+                    inputRef.current?.focus();
+                } else {
+                    expandSearch();
+                }
+                return;
+            }
+
+            if (event.key === 'Escape' && isExpanded) {
+                event.preventDefault();
+                collapseSearch();
+            }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, []);
+    }, [collapseSearch, expandSearch, isExpanded]);
+
+    const motionTransition = prefersReducedMotion
+        ? { duration: 0 }
+        : { type: 'spring', stiffness: 430, damping: 34, mass: 0.78 };
+    const resolvedPlaceholder = replaceCount(placeholder, totalCount);
 
     return (
-        <div className="relative min-w-0 flex-1">
-            <Search
-                size={16}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 dark:text-gray-600"
-            />
-            <input
-                ref={inputRef}
-                type="search"
-                value={query}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder={replaceCount(placeholder, totalCount)}
-                className="h-10 w-full rounded-full border border-gray-100/80 bg-white/75 pl-11 pr-24 text-sm font-light text-gray-700 shadow-sm outline-none backdrop-blur-md transition-[border-color,box-shadow,background-color] placeholder:text-gray-400 focus:border-pink-200 focus:bg-white focus:shadow-[0_8px_30px_rgba(244,114,182,0.08)] dark:border-gray-800 dark:bg-gray-900/70 dark:text-gray-200 dark:placeholder:text-gray-600 dark:focus:border-pink-900 dark:focus:bg-gray-900"
-                aria-label={replaceCount(placeholder, totalCount)}
-            />
-            <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
-                {query && (
-                    <span className="hidden whitespace-nowrap font-mono text-[9px] tabular-nums text-gray-400 sm:inline">
-                        {isSearching ? '…' : replaceCount(resultLabel, matchCount)}
-                    </span>
-                )}
-                {query ? (
-                    <button
-                        type="button"
-                        onClick={() => onChange('')}
-                        className="rounded-full p-1 text-gray-300 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
-                        aria-label={clearLabel}
+        <motion.div
+            layout
+            initial={false}
+            transition={motionTransition}
+            data-expanded={isExpanded ? 'true' : 'false'}
+            className={`inspiration-search-shell relative flex h-10 min-w-0 items-center overflow-hidden rounded-full border backdrop-blur-md ${isExpanded
+                ? 'flex-1 bg-white/80 dark:bg-gray-900/75'
+                : 'w-10 flex-none'
+                }`}
+            style={{
+                '--inspiration-search-accent': accentHex,
+                borderColor: hexToRgba(accentHex, isExpanded ? 0.22 : 0.16),
+                backgroundColor: isExpanded ? undefined : hexToRgba(accentHex, 0.09),
+                boxShadow: isExpanded ? `0 8px 28px ${hexToRgba(accentHex, 0.08)}` : 'none',
+            }}
+        >
+            <motion.button
+                type="button"
+                onClick={() => {
+                    if (isExpanded) {
+                        inputRef.current?.focus();
+                        return;
+                    }
+                    expandSearch();
+                }}
+                whileHover={prefersReducedMotion ? undefined : { scale: 1.06, rotate: -4 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                transition={motionTransition}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-current/25"
+                style={{ color: accentHex }}
+                aria-label={openLabel}
+                aria-expanded={isExpanded}
+                title={`${openLabel} · /`}
+            >
+                <Search size={16} strokeWidth={1.8} />
+            </motion.button>
+
+            <AnimatePresence initial={false}>
+                {isExpanded && (
+                    <motion.div
+                        key="expanded-search"
+                        initial={prefersReducedMotion ? false : { opacity: 0, x: 12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
+                        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
+                        className="flex min-w-0 flex-1 items-center pr-2"
                     >
-                        <X size={14} />
-                    </button>
-                ) : (
-                    <kbd className="hidden rounded border border-gray-100 bg-white/70 px-1.5 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-700 sm:inline">/</kbd>
+                        <input
+                            ref={inputRef}
+                            type="search"
+                            value={query}
+                            onChange={(event) => onChange(event.target.value)}
+                            placeholder={resolvedPlaceholder}
+                            className="inspiration-search-input h-9 min-w-0 flex-1 bg-transparent pr-2 text-sm font-light text-gray-700 outline-none placeholder:text-gray-400 dark:text-gray-200 dark:placeholder:text-gray-600"
+                            aria-label={resolvedPlaceholder}
+                        />
+
+                        {query && (
+                            <span className="hidden shrink-0 whitespace-nowrap text-[10px] font-medium tabular-nums text-gray-400 sm:inline">
+                                {isSearching ? '…' : replaceCount(resultLabel, matchCount)}
+                            </span>
+                        )}
+
+                        <motion.button
+                            type="button"
+                            onClick={collapseSearch}
+                            whileHover={prefersReducedMotion ? undefined : { scale: 1.08 }}
+                            whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                            className="ml-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-300 outline-none transition-colors hover:bg-gray-100/80 hover:text-gray-500 focus-visible:ring-2 focus-visible:ring-current/20 dark:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+                            aria-label={closeLabel}
+                        >
+                            <X size={14} />
+                        </motion.button>
+                    </motion.div>
                 )}
-            </div>
-        </div>
+            </AnimatePresence>
+        </motion.div>
     );
 };
 

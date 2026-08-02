@@ -93,6 +93,8 @@ export default {
         searchPlaceholder: 'Search {count} items in this category',
         searchResultCount: '{count} found',
         searchClear: 'Clear search',
+        searchOpen: 'Open search',
+        searchClose: 'Close and clear search',
         searchNoResults: 'No close matches. Try a shorter or related keyword.',
         timelineTitle: 'Timeline',
         timelineAll: 'All time',

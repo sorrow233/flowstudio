@@ -6,6 +6,15 @@
     display: inline-flex;
 }
 
+.inspiration-search-shell {
+    transform-origin: right center;
+    will-change: width, transform;
+}
+
+.inspiration-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
 .inspiration-timeline-label {
     font-family: "Avenir Next Rounded", "Hiragino Maru Gothic ProN", "Yuanti SC", "PingFang SC", "Outfit", sans-serif;
     font-variant-numeric: tabular-nums;
@@ -30,6 +39,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .inspiration-search-shell,
     .inspiration-timeline-line,
     .inspiration-timeline-label {
         transition: none !important;

@@ -92,6 +92,8 @@ export default {
         searchPlaceholder: '이 분류의 {count}개 항목 검색',
         searchResultCount: '{count}개',
         searchClear: '검색 지우기',
+        searchOpen: '검색 열기',
+        searchClose: '검색을 닫고 지우기',
         searchNoResults: '일치하는 내용이 없습니다. 더 짧거나 비슷한 키워드를 사용해 보세요.',
         timelineTitle: '시간 목차',
         timelineAll: '전체 기간',

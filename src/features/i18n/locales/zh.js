@@ -96,6 +96,8 @@ export default {
         searchPlaceholder: '搜索当前分类的 {count} 条内容',
         searchResultCount: '{count} 条',
         searchClear: '清除搜索',
+        searchOpen: '打开搜索',
+        searchClose: '关闭并清除搜索',
         searchNoResults: '没有找到匹配的内容，试试更短或相近的关键词',
         timelineTitle: '时间目录',
         timelineAll: '全部时间',

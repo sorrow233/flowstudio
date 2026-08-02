@@ -1728,15 +1728,18 @@ const InspirationModule = () => {
                         </div>
                     )}
 
-                    <div className="mb-6 flex items-center gap-2 px-2">
+                    <div className="mb-6 flex items-center justify-end gap-2 px-2">
                         <InspirationSearchBar
+                            key={selectedCategory}
+                            accentHex={selectedCategoryAccentHex}
                             query={searchQuery}
                             totalCount={sortedIdeas.length}
                             matchCount={discoveredIdeas.length}
                             isSearching={isSearchPending}
                             placeholder={t('inspiration.searchPlaceholder', '搜索当前分类的 {count} 条内容')}
                             resultLabel={t('inspiration.searchResultCount', '{count} 条')}
-                            clearLabel={t('inspiration.searchClear', '清除搜索')}
+                            openLabel={t('inspiration.searchOpen', '打开搜索')}
+                            closeLabel={t('inspiration.searchClose', '关闭并清除搜索')}
                             onChange={setSearchQuery}
                         />
                         <InspirationTimelineRail
