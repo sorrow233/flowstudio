@@ -4,6 +4,8 @@ import {
     buildIdeaSearchIndex,
     buildIdeaTimeline,
     filterIdeasByTimelinePeriod,
+    formatTimelineWeekLabel,
+    getTimelineWeekOrdinal,
     searchIdeaIndex,
 } from '../src/features/lifecycle/components/inspiration/ideaDiscoveryUtils.js';
 
@@ -91,4 +93,15 @@ test('五千条分类数据只构建一次索引，搜索仍能命中最旧内�
 
     assert.deepEqual(searchIdeaIndex(index, '极光路綫').map((idea) => idea.id), ['idea-4999']);
     assert.equal(buildIdeaTimeline(ideas).years[0].count, 5000);
+});
+
+test('月份内的跨月周按第一周、第二周顺序命名', () => {
+    const julyFirstWeek = localTimestamp(2026, 6, 29, 0);
+    const julyFifthWeek = localTimestamp(2026, 7, 27, 0);
+    const labels = ['第一周', '第二周', '第三周', '第四周', '第五周', '第六周'];
+
+    assert.equal(getTimelineWeekOrdinal(2026, 7, julyFirstWeek), 1);
+    assert.equal(getTimelineWeekOrdinal(2026, 7, julyFifthWeek), 5);
+    assert.equal(getTimelineWeekOrdinal(2026, 8, julyFifthWeek), 1);
+    assert.equal(formatTimelineWeekLabel(2026, 7, julyFifthWeek, labels), '第五周');
 });

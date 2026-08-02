@@ -96,6 +96,7 @@ export default {
         timelineTitle: '時間目次',
         timelineAll: 'すべての期間',
         timelineMonthSuffix: '月',
+        timelineWeekLabels: ['第1週', '第2週', '第3週', '第4週', '第5週', '第6週'],
         timelineNoResults: 'この期間に現在の条件と一致する内容はありません。',
     },
 

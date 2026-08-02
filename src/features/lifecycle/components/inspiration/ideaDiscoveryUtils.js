@@ -251,17 +251,28 @@ export const filterIdeasByTimelinePeriod = (ideas = [], period = null) => {
     });
 };
 
-export const formatTimelineWeekLabel = (weekStartTimestamp) => {
-    const start = new Date(weekStartTimestamp);
-    const end = new Date(weekStartTimestamp + 6 * DAY_MS);
-    const startLabel = `${start.getMonth() + 1}.${start.getDate()}`;
-    const endLabel = `${end.getMonth() + 1}.${end.getDate()}`;
-    return `${startLabel}–${endLabel}`;
+export const getTimelineWeekOrdinal = (year, month, weekStartTimestamp) => {
+    const monthStart = new Date(year, month - 1, 1);
+    const firstWeekStart = getLocalWeekStart(monthStart);
+    const elapsedWeeks = Math.round(
+        (weekStartTimestamp - firstWeekStart.getTime()) / (7 * DAY_MS)
+    );
+    return Math.max(1, elapsedWeeks + 1);
 };
 
-export const formatTimelinePeriodLabel = (period, allTimeLabel = '全部时间') => {
+export const formatTimelineWeekLabel = (year, month, weekStartTimestamp, weekLabels = []) => {
+    const ordinal = getTimelineWeekOrdinal(year, month, weekStartTimestamp);
+    return weekLabels[ordinal - 1] || `第${ordinal}周`;
+};
+
+export const formatTimelinePeriodLabel = (period, allTimeLabel = '全部时间', weekLabels = []) => {
     if (!period) return allTimeLabel;
     if (period.level === 'year') return `${period.year}`;
     if (period.level === 'month') return `${period.year}.${String(period.month).padStart(2, '0')}`;
-    return `${period.year}.${String(period.month).padStart(2, '0')} · ${formatTimelineWeekLabel(period.weekStart)}`;
+    return `${period.year}.${String(period.month).padStart(2, '0')} · ${formatTimelineWeekLabel(
+        period.year,
+        period.month,
+        period.weekStart,
+        weekLabels
+    )}`;
 };

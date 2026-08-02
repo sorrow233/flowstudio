@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarDays, RotateCcw, X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import {
     createTimelinePeriodKey,
     formatTimelinePeriodLabel,
@@ -35,6 +35,8 @@ const TimelineButton = ({ active, count, label, level, onClick }) => {
             type="button"
             onClick={onClick}
             aria-current={active ? 'true' : 'false'}
+            aria-label={`${label}，${count}`}
+            title={`${label} · ${count}`}
             className={`group flex min-h-8 w-full items-center text-left transition-colors ${active
                 ? 'text-pink-500 dark:text-pink-300'
                 : 'text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300'
@@ -47,31 +49,22 @@ const TimelineButton = ({ active, count, label, level, onClick }) => {
             <span className={`inspiration-timeline-label ml-2 whitespace-nowrap font-mono ${labelSizes[level]}`}>
                 {label}
             </span>
-            <span className="ml-1.5 font-mono text-[9px] tabular-nums opacity-45">{count}</span>
         </button>
     );
 };
 
-const TimelineTree = ({ activePeriod, allTimeLabel, monthSuffix, timeline, onSelect }) => {
+const TimelineTree = ({ activePeriod, monthSuffix, timeline, weekLabels, onSelect }) => {
     const activeYear = activePeriod?.year;
     const activeMonth = activePeriod?.month;
     const activeKey = createTimelinePeriodKey(activePeriod);
 
+    const selectOrReturn = (period, parentPeriod) => {
+        const isCurrent = activeKey === createTimelinePeriodKey(period);
+        onSelect(isCurrent ? parentPeriod : period);
+    };
+
     return (
         <div className="space-y-1">
-            <button
-                type="button"
-                onClick={() => onSelect(null)}
-                className={`mb-2 flex items-center gap-2 text-[10px] font-medium tracking-[0.12em] transition-colors ${!activePeriod
-                    ? 'text-pink-500 dark:text-pink-300'
-                    : 'text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300'
-                    }`}
-            >
-                <RotateCcw size={11} />
-                <span>{allTimeLabel}</span>
-                <span className="font-mono opacity-50">{timeline.totalCount}</span>
-            </button>
-
             {timeline.years.map((yearNode) => {
                 const yearPeriod = getYearPeriod(yearNode.year);
                 const yearExpanded = activeYear === yearNode.year;
@@ -84,7 +77,7 @@ const TimelineTree = ({ activePeriod, allTimeLabel, monthSuffix, timeline, onSel
                             count={yearNode.count}
                             label={yearNode.year}
                             level="year"
-                            onClick={() => onSelect(yearPeriod)}
+                            onClick={() => selectOrReturn(yearPeriod, null)}
                         />
 
                         <AnimatePresence initial={false}>
@@ -108,7 +101,7 @@ const TimelineTree = ({ activePeriod, allTimeLabel, monthSuffix, timeline, onSel
                                                     count={monthNode.count}
                                                     label={`${monthNode.month}${monthSuffix}`}
                                                     level="month"
-                                                    onClick={() => onSelect(monthPeriod)}
+                                                    onClick={() => selectOrReturn(monthPeriod, yearPeriod)}
                                                 />
 
                                                 <AnimatePresence initial={false}>
@@ -127,9 +120,14 @@ const TimelineTree = ({ activePeriod, allTimeLabel, monthSuffix, timeline, onSel
                                                                         key={week.weekStart}
                                                                         active={activeKey === createTimelinePeriodKey(weekPeriod)}
                                                                         count={week.count}
-                                                                        label={formatTimelineWeekLabel(week.weekStart)}
+                                                                        label={formatTimelineWeekLabel(
+                                                                            week.year,
+                                                                            week.month,
+                                                                            week.weekStart,
+                                                                            weekLabels
+                                                                        )}
                                                                         level="week"
-                                                                        onClick={() => onSelect(weekPeriod)}
+                                                                        onClick={() => selectOrReturn(weekPeriod, monthPeriod)}
                                                                     />
                                                                 );
                                                             })}
@@ -158,13 +156,14 @@ const InspirationTimelineRail = ({
     monthSuffix,
     timeline,
     timelineLabel,
+    weekLabels,
     onSelect,
 }) => {
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const closeButtonRef = useRef(null);
     const activeLabel = useMemo(
-        () => formatTimelinePeriodLabel(activePeriod, allTimeLabel),
-        [activePeriod, allTimeLabel]
+        () => formatTimelinePeriodLabel(activePeriod, allTimeLabel, weekLabels),
+        [activePeriod, allTimeLabel, weekLabels]
     );
 
     useEffect(() => {
@@ -200,17 +199,14 @@ const InspirationTimelineRail = ({
             {typeof document !== 'undefined' && createPortal(
                 <>
                     <aside
-                        className="inspiration-timeline-desktop fixed right-6 top-1/2 z-30 max-h-[min(68vh,620px)] w-32 -translate-y-1/2 flex-col overflow-y-auto py-4 pr-2 no-scrollbar 2xl:right-[max(2rem,calc((100vw-80rem)/2))]"
+                        className="inspiration-timeline-desktop fixed right-6 top-1/2 z-30 max-h-[min(68vh,620px)] w-24 -translate-y-1/2 flex-col overflow-y-auto py-4 pr-2 no-scrollbar 2xl:right-[max(2rem,calc((100vw-80rem)/2))]"
                         aria-label={`${categoryLabel} · ${timelineLabel}`}
                     >
-                        <p className="mb-3 pl-0.5 text-[9px] font-medium uppercase tracking-[0.22em] text-gray-300 dark:text-gray-700">
-                            {timelineLabel}
-                        </p>
                         <TimelineTree
                             activePeriod={activePeriod}
-                            allTimeLabel={allTimeLabel}
                             monthSuffix={monthSuffix}
                             timeline={timeline}
+                            weekLabels={weekLabels}
                             onSelect={onSelect}
                         />
                     </aside>
@@ -253,9 +249,9 @@ const InspirationTimelineRail = ({
                                     <div className="max-h-[calc(78dvh-88px)] overflow-y-auto px-6 py-5 custom-scrollbar">
                                         <TimelineTree
                                             activePeriod={activePeriod}
-                                            allTimeLabel={allTimeLabel}
                                             monthSuffix={monthSuffix}
                                             timeline={timeline}
+                                            weekLabels={weekLabels}
                                             onSelect={handleMobileSelect}
                                         />
                                     </div>

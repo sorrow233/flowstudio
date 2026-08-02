@@ -100,6 +100,7 @@ export default {
         timelineTitle: '时间目录',
         timelineAll: '全部时间',
         timelineMonthSuffix: '月',
+        timelineWeekLabels: ['第一周', '第二周', '第三周', '第四周', '第五周', '第六周'],
         timelineNoResults: '这个时期没有符合当前筛选条件的内容',
     },
 

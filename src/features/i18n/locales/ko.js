@@ -96,6 +96,7 @@ export default {
         timelineTitle: '시간 목차',
         timelineAll: '전체 기간',
         timelineMonthSuffix: '월',
+        timelineWeekLabels: ['첫째 주', '둘째 주', '셋째 주', '넷째 주', '다섯째 주', '여섯째 주'],
         timelineNoResults: '이 기간에는 현재 필터와 일치하는 내용이 없습니다.',
     },
 

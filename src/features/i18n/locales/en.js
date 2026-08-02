@@ -97,6 +97,7 @@ export default {
         timelineTitle: 'Timeline',
         timelineAll: 'All time',
         timelineMonthSuffix: ' mo',
+        timelineWeekLabels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6'],
         timelineNoResults: 'No items in this period match the current filters.',
     },
 

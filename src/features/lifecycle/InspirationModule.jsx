@@ -1746,6 +1746,7 @@ const InspirationModule = () => {
                             categoryLabel={selectedCategoryTitle}
                             closeLabel={t('common.close', '关闭')}
                             monthSuffix={t('inspiration.timelineMonthSuffix', '月')}
+                            weekLabels={t('inspiration.timelineWeekLabels', ['第一周', '第二周', '第三周', '第四周', '第五周', '第六周'])}
                             timelineLabel={t('inspiration.timelineTitle', '时间目录')}
                             allTimeLabel={t('inspiration.timelineAll', '全部时间')}
                             onSelect={setActiveTimelinePeriod}
