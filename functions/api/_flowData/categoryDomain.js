@@ -1,5 +1,11 @@
 import * as Y from 'yjs';
 import { INSPIRATION_CATEGORIES } from '../../../src/utils/constants.js';
+import {
+    CATEGORY_COLOR_PRESETS,
+    getNextCategorySortOrder,
+    isProtectedInspirationCategory,
+    sortCategoriesByOrder,
+} from '../../../src/features/lifecycle/domain/inspirationCategoryDefinitions.js';
 import { httpError } from './http.js';
 
 const CATEGORY_ARRAY_NAME = 'inspiration_categories';
@@ -7,20 +13,6 @@ const PROJECT_ARRAY_NAME = 'all_projects';
 const MAX_CATEGORIES = 30;
 const MAX_LABEL_LENGTH = 24;
 const MAX_SUBCATEGORIES = 20;
-const PROTECTED_CATEGORY_IDS = new Set(['todo']);
-
-const COLOR_PRESETS = [
-    { id: 'pink', color: 'bg-pink-400', dotColor: 'bg-pink-400', textColor: 'text-pink-400' },
-    { id: 'blue', color: 'bg-blue-400', dotColor: 'bg-blue-400', textColor: 'text-blue-400' },
-    { id: 'violet', color: 'bg-violet-400', dotColor: 'bg-violet-400', textColor: 'text-violet-400' },
-    { id: 'emerald', color: 'bg-emerald-400', dotColor: 'bg-emerald-400', textColor: 'text-emerald-400' },
-    { id: 'amber', color: 'bg-amber-400', dotColor: 'bg-amber-400', textColor: 'text-amber-400' },
-    { id: 'rose', color: 'bg-rose-400', dotColor: 'bg-rose-400', textColor: 'text-rose-400' },
-    { id: 'cyan', color: 'bg-cyan-400', dotColor: 'bg-cyan-400', textColor: 'text-cyan-400' },
-    { id: 'orange', color: 'bg-orange-400', dotColor: 'bg-orange-400', textColor: 'text-orange-400' },
-    { id: 'teal', color: 'bg-teal-400', dotColor: 'bg-teal-400', textColor: 'text-teal-400' },
-    { id: 'indigo', color: 'bg-indigo-400', dotColor: 'bg-indigo-400', textColor: 'text-indigo-400' },
-];
 
 function normalizeLabel(value) {
     return String(value || '').replace(/\s+/g, ' ').trim();
@@ -65,7 +57,7 @@ function readYValue(value) {
 function getRawCategories(yDoc) {
     const array = getCategoryArray(yDoc);
     const categories = array.toArray().map(readYValue).filter((category) => category?.id);
-    return categories.length > 0 ? categories : INSPIRATION_CATEGORIES;
+    return sortCategoriesByOrder(categories.length > 0 ? categories : INSPIRATION_CATEGORIES);
 }
 
 function ensureCategoryArraySeeded(yDoc) {
@@ -74,9 +66,12 @@ function ensureCategoryArraySeeded(yDoc) {
 
     yDoc.transact(() => {
         if (array.length > 0) return;
-        INSPIRATION_CATEGORIES.forEach((category) => {
+        INSPIRATION_CATEGORIES.forEach((category, index) => {
             const yMap = new Y.Map();
-            Object.entries(category).forEach(([key, value]) => yMap.set(key, value));
+            Object.entries({
+                ...category,
+                sortOrder: Number.isFinite(Number(category.sortOrder)) ? Number(category.sortOrder) : index,
+            }).forEach(([key, value]) => yMap.set(key, value));
             array.push([yMap]);
         });
     }, 'flow-ai-api');
@@ -84,7 +79,7 @@ function ensureCategoryArraySeeded(yDoc) {
 
 function getPreset(input = {}) {
     if (input.colorPreset) {
-        const preset = COLOR_PRESETS.find((item) => item.id === input.colorPreset);
+        const preset = CATEGORY_COLOR_PRESETS.find((item) => item.key === input.colorPreset);
         if (!preset) {
             throw httpError(`Invalid colorPreset: ${input.colorPreset}.`, 400, 'invalid_color_preset');
         }
@@ -94,14 +89,14 @@ function getPreset(input = {}) {
     if (input.color || input.dotColor || input.textColor) {
         const color = String(input.color || input.dotColor || 'bg-gray-400');
         return {
-            id: 'custom',
+            key: 'custom',
             color,
             dotColor: String(input.dotColor || color),
             textColor: String(input.textColor || 'text-gray-400'),
         };
     }
 
-    return COLOR_PRESETS[0];
+    return CATEGORY_COLOR_PRESETS[0];
 }
 
 function normalizeSubcategories(subcategories = []) {
@@ -177,7 +172,7 @@ function buildCategoryCounts(yDoc) {
     return counts;
 }
 
-function formatCategory(category, countsMap) {
+function formatCategory(category, countsMap, fallbackSortOrder = 0) {
     const itemCounts = countsMap.get(category.id) || {
         total: 0,
         completed: 0,
@@ -192,7 +187,12 @@ function formatCategory(category, countsMap) {
         dotColor: category.dotColor || category.color || 'bg-gray-400',
         textColor: category.textColor || 'text-gray-400',
         subcategories: normalizeSubcategories(category.subcategories),
-        protected: PROTECTED_CATEGORY_IDS.has(category.id),
+        sortOrder: category.sortOrder !== null
+            && category.sortOrder !== ''
+            && Number.isFinite(Number(category.sortOrder))
+            ? Number(category.sortOrder)
+            : fallbackSortOrder,
+        protected: isProtectedInspirationCategory(category.id),
         counts: itemCounts,
     };
 }
@@ -226,12 +226,12 @@ function assertCategoryExists(yDoc, categoryId, code = 'category_not_found') {
 }
 
 export function getAllowedCategoryColorPresets() {
-    return COLOR_PRESETS.map((preset) => preset.id);
+    return CATEGORY_COLOR_PRESETS.map((preset) => preset.key);
 }
 
 export function listCategories(yDoc) {
     const countsMap = buildCategoryCounts(yDoc);
-    return getRawCategories(yDoc).map((category) => formatCategory(category, countsMap));
+    return getRawCategories(yDoc).map((category, index) => formatCategory(category, countsMap, index));
 }
 
 export function addCategory(yDoc, input = {}) {
@@ -262,6 +262,7 @@ export function addCategory(yDoc, input = {}) {
         dotColor: preset.dotColor,
         textColor: preset.textColor,
         subcategories: normalizeSubcategories(input.subcategories),
+        sortOrder: getNextCategorySortOrder(categories),
     };
 
     const yMap = new Y.Map();
@@ -306,6 +307,14 @@ export function updateCategory(yDoc, id, input = {}) {
         updates.subcategories = normalizeSubcategories(input.subcategories);
     }
 
+    if (Object.prototype.hasOwnProperty.call(input, 'sortOrder')) {
+        const sortOrder = Number(input.sortOrder);
+        if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) {
+            throw httpError('sortOrder must be an integer from 0 to 9999.', 400, 'invalid_category_sort_order');
+        }
+        updates.sortOrder = sortOrder;
+    }
+
     if (Object.keys(updates).length === 0) {
         throw httpError('No supported category fields to update.', 400, 'empty_category_updates');
     }
@@ -321,7 +330,7 @@ export function deleteCategory(yDoc, id, options = {}) {
     ensureCategoryArraySeeded(yDoc);
     const categoryId = assertCategoryExists(yDoc, id);
 
-    if (PROTECTED_CATEGORY_IDS.has(categoryId)) {
+    if (isProtectedInspirationCategory(categoryId)) {
         throw httpError(`Category ${categoryId} is protected and cannot be deleted.`, 400, 'protected_category');
     }
 

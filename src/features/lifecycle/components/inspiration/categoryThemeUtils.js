@@ -1,21 +1,13 @@
-const COLOR_HEX_MAP = {
-    'pink-400': '#f472b6',
-    'blue-400': '#60a5fa',
-    'violet-400': '#a78bfa',
-    'emerald-400': '#34d399',
-    'amber-400': '#fbbf24',
-    'rose-400': '#fb7185',
-    'cyan-400': '#22d3ee',
-    'orange-400': '#fb923c',
-    'teal-400': '#2dd4bf',
-    'indigo-400': '#818cf8',
-    'sky-400': '#38bdf8',
-    'red-400': '#f87171',
-    'green-400': '#4ade80',
-    'purple-400': '#c084fc',
-    'gray-400': '#9ca3af',
-    'stone-400': '#a8a29e',
-};
+import { CATEGORY_COLOR_PRESETS } from '../../domain/inspirationCategoryDefinitions';
+
+const COLOR_HEX_MAP = Object.fromEntries(
+    CATEGORY_COLOR_PRESETS.flatMap((preset) => (
+        [preset.color, preset.dotColor, preset.textColor]
+            .flatMap((value) => String(value || '').split(/\s+/))
+            .filter(Boolean)
+            .map((token) => [token.replace(/^(?:bg|text)-/, ''), preset.hex])
+    ))
+);
 
 const DEFAULT_ACCENT_HEX = '#f472b6';
 

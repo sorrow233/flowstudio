@@ -97,7 +97,13 @@ const InspirationModule = () => {
     const isReady = status === 'synced';
 
     // Custom Categories
-    const { categories: syncedCategories, addCategory, updateCategory, removeCategory } = useSyncedCategories(
+    const {
+        categories: syncedCategories,
+        addCategory,
+        updateCategory,
+        removeCategory,
+        reorderCategories,
+    } = useSyncedCategories(
         doc,
         'inspiration_categories',
         INSPIRATION_CATEGORIES,
@@ -146,6 +152,26 @@ const InspirationModule = () => {
         removeProject: removeProjectBase,
         updateProject: updateProjectBase
     } = useSyncedProjects(doc, 'all_projects');
+
+    const addSyncedCategory = useCallback((category) => {
+        addCategory(category);
+        immediateSync?.();
+    }, [addCategory, immediateSync]);
+
+    const updateSyncedCategory = useCallback((categoryId, updates) => {
+        updateCategory(categoryId, updates);
+        immediateSync?.();
+    }, [immediateSync, updateCategory]);
+
+    const removeSyncedCategory = useCallback((categoryId) => {
+        removeCategory(categoryId);
+        immediateSync?.();
+    }, [immediateSync, removeCategory]);
+
+    const reorderSyncedCategories = useCallback((orderedCategoryIds) => {
+        reorderCategories(orderedCategoryIds);
+        immediateSync?.();
+    }, [immediateSync, reorderCategories]);
 
     // 包装 CRUD 操作，添加即时同步（仅 Inspiration 页面）
     const addIdea = useCallback((idea) => {
@@ -2288,9 +2314,10 @@ const InspirationModule = () => {
                 isOpen={isCategoryManagerOpen}
                 onClose={() => setCategoryManagerOpen(false)}
                 categories={categories}
-                onAdd={addCategory}
-                onUpdate={updateCategory}
-                onRemove={removeCategory}
+                onAdd={addSyncedCategory}
+                onUpdate={updateSyncedCategory}
+                onRemove={removeSyncedCategory}
+                onReorder={reorderSyncedCategories}
                 onOpenAiCategoryTransfer={handleOpenCategoryTransfer}
             />
         </div >

@@ -2,6 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import * as Y from 'yjs';
 import { v4 as uuidv4 } from 'uuid';
 import { INSPIRATION_CATEGORIES } from '../../../utils/constants';
+import {
+    buildCategoryOrderUpdates,
+    getNextCategorySortOrder,
+    isProtectedInspirationCategory,
+    sanitizeCategoryUpdates,
+    sortCategoriesByOrder,
+} from '../../lifecycle/domain/inspirationCategoryDefinitions';
 
 const normalizeLabel = (value) => String(value || '').trim().toLowerCase();
 
@@ -86,9 +93,12 @@ export const useSyncedCategories = (
 
             doc.transact(() => {
                 if (yArray.length > 0) return;
-                (defaultCategories || []).forEach((cat) => {
+                (defaultCategories || []).forEach((cat, index) => {
                     const yMap = new Y.Map();
-                    Object.entries(cat).forEach(([key, value]) => yMap.set(key, value));
+                    Object.entries({
+                        ...cat,
+                        sortOrder: Number.isFinite(Number(cat.sortOrder)) ? Number(cat.sortOrder) : index,
+                    }).forEach(([key, value]) => yMap.set(key, value));
                     yArray.push([yMap]);
                 });
             });
@@ -109,10 +119,17 @@ export const useSyncedCategories = (
             if (missing.length === 0) return false;
 
             doc.transact(() => {
+                let nextSortOrder = getNextCategorySortOrder(yArray.toJSON());
                 missing.forEach((category) => {
                     const yMap = new Y.Map();
-                    Object.entries(category).forEach(([key, value]) => yMap.set(key, value));
+                    Object.entries({
+                        ...category,
+                        sortOrder: Number.isFinite(Number(category.sortOrder))
+                            ? Number(category.sortOrder)
+                            : nextSortOrder,
+                    }).forEach(([key, value]) => yMap.set(key, value));
                     yArray.push([yMap]);
+                    nextSortOrder += 1;
                 });
             });
 
@@ -124,7 +141,7 @@ export const useSyncedCategories = (
             const ensured = ensureMissingDefaults();
             const deduped = dedupeCategories();
             if (seeded || ensured || deduped) return;
-            setCategories(yArray.toJSON());
+            setCategories(sortCategoriesByOrder(yArray.toJSON()));
         };
 
         handleChange();
@@ -145,14 +162,16 @@ export const useSyncedCategories = (
             if (exists) return;
         }
 
+        const safeCategory = sanitizeCategoryUpdates(category);
         const yMap = new Y.Map();
         const newCat = {
-            id: category.id || uuidv4(),
-            label: category.label || 'New Category',
-            color: category.color || 'bg-gray-400',
-            dotColor: category.dotColor || 'bg-gray-400',
-            textColor: category.textColor || 'text-gray-400',
-            ...category
+            id: String(category.id || uuidv4()),
+            label: safeCategory.label || 'New Category',
+            color: safeCategory.color || 'bg-gray-400',
+            dotColor: safeCategory.dotColor || safeCategory.color || 'bg-gray-400',
+            textColor: safeCategory.textColor || 'text-gray-400',
+            ...safeCategory,
+            sortOrder: getNextCategorySortOrder(yArray.toJSON()),
         };
         Object.entries(newCat).forEach(([k, v]) => yMap.set(k, v));
         yArray.push([yMap]);
@@ -160,6 +179,9 @@ export const useSyncedCategories = (
 
     const updateCategory = useCallback((id, updates) => {
         if (!doc) return;
+        const safeUpdates = sanitizeCategoryUpdates(updates);
+        if (Object.keys(safeUpdates).length === 0) return;
+
         doc.transact(() => {
             const yArray = doc.getArray(arrayName);
             const arr = yArray.toArray();
@@ -168,7 +190,7 @@ export const useSyncedCategories = (
                 const itemId = item instanceof Y.Map ? item.get('id') : item.id;
                 if (itemId === id) {
                     if (item instanceof Y.Map) {
-                        Object.entries(updates).forEach(([k, v]) => item.set(k, v));
+                        Object.entries(safeUpdates).forEach(([k, v]) => item.set(k, v));
                     }
                     break;
                 }
@@ -177,7 +199,7 @@ export const useSyncedCategories = (
     }, [doc, arrayName]);
 
     const removeCategory = useCallback((id) => {
-        if (!doc) return;
+        if (!doc || isProtectedInspirationCategory(id)) return;
         doc.transact(() => {
             const yArray = doc.getArray(arrayName);
             const arr = yArray.toArray();
@@ -192,5 +214,26 @@ export const useSyncedCategories = (
         });
     }, [doc, arrayName]);
 
-    return { categories, addCategory, updateCategory, removeCategory };
+    const reorderCategories = useCallback((orderedIds) => {
+        if (!doc || !Array.isArray(orderedIds)) return;
+
+        const yArray = doc.getArray(arrayName);
+        const items = yArray.toArray();
+        const categoriesById = new Map();
+
+        items.forEach((item) => {
+            if (!(item instanceof Y.Map)) return;
+            const categoryId = item.get('id');
+            if (categoryId) categoriesById.set(categoryId, item);
+        });
+
+        const updates = buildCategoryOrderUpdates(yArray.toJSON(), orderedIds);
+        doc.transact(() => {
+            updates.forEach(({ id, sortOrder }) => {
+                categoriesById.get(id)?.set('sortOrder', sortOrder);
+            });
+        });
+    }, [arrayName, doc]);
+
+    return { categories, addCategory, updateCategory, removeCategory, reorderCategories };
 };

@@ -28,7 +28,7 @@ export async function onRequestGet() {
             update: 'PATCH /categories/:id',
             delete: 'DELETE /categories/:id',
             transferItems: 'POST /categories/transfer',
-            writableFields: ['label', 'colorPreset', 'color', 'dotColor', 'textColor', 'subcategories'],
+            writableFields: ['label', 'colorPreset', 'color', 'dotColor', 'textColor', 'subcategories', 'sortOrder'],
             colorPresets: getAllowedCategoryColorPresets(),
             deleteRequires: ['moveItemsTo'],
             protectedCategoryIds: ['todo'],
