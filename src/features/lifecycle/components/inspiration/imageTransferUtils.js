@@ -21,17 +21,23 @@ export const transferMayContainImageFile = (transfer) => {
     return transferHasFileIntent(transfer);
 };
 
-export const getImageFileFromTransfer = (transfer) => {
-    if (!transfer) return null;
+export const getImageFilesFromTransfer = (transfer) => {
+    if (!transfer) return [];
 
     const items = Array.from(transfer.items || []);
+    const itemFiles = [];
     for (const item of items) {
         if (item.kind === 'file' && item.type.startsWith('image/')) {
             const file = item.getAsFile();
-            if (file) return file;
+            if (file) itemFiles.push(file);
         }
     }
+    if (itemFiles.length > 0) return itemFiles;
 
     const files = Array.from(transfer.files || []);
-    return files.find((file) => file.type.startsWith('image/')) || null;
+    return files.filter((file) => file.type.startsWith('image/'));
 };
+
+export const getImageFileFromTransfer = (transfer) => (
+    getImageFilesFromTransfer(transfer)[0] || null
+);

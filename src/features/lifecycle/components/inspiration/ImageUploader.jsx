@@ -1,215 +1,216 @@
-import React, { useState, useRef, useCallback, useImperativeHandle, forwardRef, useEffect, memo } from 'react';
-import { Image, X, Loader2, AlertCircle, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, {
+    forwardRef,
+    memo,
+    useCallback,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from 'react';
+import { AlertCircle, Check, Image, Loader2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../../../auth/AuthContext';
 import { useSettings } from '../../../../hooks/SettingsContext';
 import { prepareImageFileForUpload } from '../../services/imageUploadUtils';
-import { getImageFileFromTransfer, transferMayContainImageFile } from './imageTransferUtils';
+import { runImageUploadBatch } from '../../services/imageBatchUploadUtils';
+import { getImageFilesFromTransfer, transferMayContainImageFile } from './imageTransferUtils';
 
-/**
- * 图片上传组件
- * 
- * 功能：
- * - 点击选择图片
- * - 拖拽上传
- * - 粘贴上传（通过 ref.uploadFromClipboard）
- * - 按设置决定是否在客户端转换为 WebP
- * - 上传进度显示
- * - 成功/失败反馈
- * - 白名单权限检查（服务端验证）
- */
-const ImageUploaderInner = forwardRef(({ onUploadComplete, disabled = false }, ref) => {
+const EMPTY_PROGRESS = Object.freeze({ completed: 0, failed: 0, total: 0 });
+
+const ImageUploaderInner = forwardRef(({
+    onUploadComplete,
+    onUploadBatchComplete,
+    onUploadStateChange,
+    disabled = false,
+}, ref) => {
     const { user } = useAuth();
     const { compressImagesToWebp } = useSettings();
     const [isUploading, setIsUploading] = useState(false);
+    const [progress, setProgress] = useState(EMPTY_PROGRESS);
     const [error, setError] = useState(null);
-    const [success, setSuccess] = useState(false);
+    const [successCount, setSuccessCount] = useState(0);
     const [isDragOver, setIsDragOver] = useState(false);
     const fileInputRef = useRef(null);
+    const isUploadingRef = useRef(false);
     const errorTimerRef = useRef(null);
     const successTimerRef = useRef(null);
 
-    // 清理定时器
-    useEffect(() => {
-        return () => {
-            if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
-            if (successTimerRef.current) clearTimeout(successTimerRef.current);
-        };
+    useEffect(() => () => {
+        if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+        if (successTimerRef.current) clearTimeout(successTimerRef.current);
     }, []);
 
-    // 显示错误（3秒后自动消失）
     const showError = useCallback((message) => {
         if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
         setError(message);
-        errorTimerRef.current = setTimeout(() => {
-            setError(null);
-        }, 3000);
+        errorTimerRef.current = setTimeout(() => setError(null), 4000);
     }, []);
 
-    // 显示成功（1.5秒后自动消失）
-    const showSuccess = useCallback(() => {
+    const showSuccess = useCallback((count) => {
         if (successTimerRef.current) clearTimeout(successTimerRef.current);
-        setSuccess(true);
-        successTimerRef.current = setTimeout(() => {
-            setSuccess(false);
-        }, 1500);
+        setSuccessCount(count);
+        successTimerRef.current = setTimeout(() => setSuccessCount(0), 1800);
     }, []);
 
-    /**
-     * 上传图片到 R2
-     */
-    const uploadImage = useCallback(async (file) => {
+    const uploadSingleFile = useCallback(async (file) => {
+        const uploadFile = await prepareImageFileForUpload(file, {
+            compressToWebp: compressImagesToWebp,
+            fallbackName: 'pasted-image',
+        });
+        const formData = new FormData();
+        formData.append('file', uploadFile);
+
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${user.uid}` },
+            body: formData,
+        });
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok || !result.url) {
+            let errorMessage = result.error || '上传失败';
+            if (errorMessage.includes('whitelist')) errorMessage = '没有上传权限';
+            if (errorMessage.includes('R2')) errorMessage = '存储服务异常，请稍后重试';
+            if (errorMessage.includes('configuration')) errorMessage = '服务配置错误';
+            throw new Error(errorMessage);
+        }
+
+        return result.url;
+    }, [compressImagesToWebp, user]);
+
+    const uploadFiles = useCallback(async (files) => {
+        const imageFiles = Array.from(files || []).filter((file) => file?.type?.startsWith('image/'));
+        if (imageFiles.length === 0) {
+            showError('请选择图片文件');
+            return { ...EMPTY_PROGRESS, urls: [], failures: [] };
+        }
         if (!user?.uid) {
             showError('请先登录');
-            return false;
+            return { ...EMPTY_PROGRESS, total: imageFiles.length, urls: [], failures: [] };
+        }
+        if (isUploadingRef.current) {
+            showError('上一批图片仍在上传，请稍候');
+            return { ...EMPTY_PROGRESS, total: imageFiles.length, urls: [], failures: [] };
         }
 
+        isUploadingRef.current = true;
         setIsUploading(true);
+        onUploadStateChange?.(true);
+        setProgress({ completed: 0, failed: 0, total: imageFiles.length });
         setError(null);
-        setSuccess(false);
+        setSuccessCount(0);
 
         try {
-            const uploadFile = await prepareImageFileForUpload(file, {
-                compressToWebp: compressImagesToWebp,
-                fallbackName: 'pasted-image',
+            const result = await runImageUploadBatch(imageFiles, uploadSingleFile, {
+                concurrency: 3,
+                onProgress: setProgress,
             });
 
-            // 构建 FormData
-            const formData = new FormData();
-            formData.append('file', uploadFile);
-
-            // 发送上传请求
-            const response = await fetch('/api/upload', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${user.uid}`
-                },
-                body: formData
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                // 友好化错误信息
-                let errorMsg = result.error || '上传失败';
-                if (errorMsg.includes('whitelist')) {
-                    errorMsg = '没有上传权限';
-                } else if (errorMsg.includes('R2')) {
-                    errorMsg = '存储服务异常，请稍后重试';
-                } else if (errorMsg.includes('configuration')) {
-                    errorMsg = '服务配置错误';
+            if (result.urls.length > 0) {
+                if (onUploadBatchComplete) {
+                    onUploadBatchComplete(result.urls);
+                } else {
+                    result.urls.forEach((url) => onUploadComplete?.(url));
                 }
-                throw new Error(errorMsg);
+                showSuccess(result.urls.length);
             }
 
-            // 回调通知上传成功
-            onUploadComplete?.(result.url);
-            showSuccess();
-            return true;
+            if (result.failures.length > 0) {
+                result.failures.forEach(({ error: uploadError }) => {
+                    console.error('Upload error:', uploadError);
+                });
+                const firstMessage = result.failures[0]?.error?.message || '上传失败';
+                showError(result.urls.length > 0
+                    ? `${result.failures.length} 张失败，已上传 ${result.urls.length} 张`
+                    : firstMessage);
+            }
 
-        } catch (err) {
-            console.error('Upload error:', err);
-            showError(err.message || '上传失败');
-            return false;
+            return result;
         } finally {
+            isUploadingRef.current = false;
             setIsUploading(false);
+            onUploadStateChange?.(false);
         }
-    }, [user, compressImagesToWebp, onUploadComplete, showError, showSuccess]);
+    }, [onUploadBatchComplete, onUploadComplete, onUploadStateChange, showError, showSuccess, uploadSingleFile, user]);
 
-    /**
-     * 从剪贴板数据中提取并上传图片
-     */
-    const uploadFromClipboard = useCallback(async (clipboardData) => {
-        const file = getImageFileFromTransfer(clipboardData);
-        return file ? await uploadImage(file) : false;
-    }, [uploadImage]);
+    const uploadImage = useCallback(async (file) => {
+        const result = await uploadFiles([file]);
+        return result.urls.length === 1;
+    }, [uploadFiles]);
+
+    const uploadFromClipboard = useCallback(async (clipboardData) => (
+        uploadFiles(getImageFilesFromTransfer(clipboardData))
+    ), [uploadFiles]);
 
     const uploadFromDataTransfer = useCallback(async (dataTransfer) => {
-        const file = getImageFileFromTransfer(dataTransfer);
-        if (!file) {
+        const files = getImageFilesFromTransfer(dataTransfer);
+        if (files.length === 0) {
             showError('请拖入图片文件');
-            return false;
+            return { ...EMPTY_PROGRESS, urls: [], failures: [] };
         }
+        return uploadFiles(files);
+    }, [showError, uploadFiles]);
 
-        return await uploadImage(file);
-    }, [showError, uploadImage]);
-
-    // 暴露方法给父组件
     useImperativeHandle(ref, () => ({
         uploadImage,
+        uploadFiles,
         uploadFromClipboard,
         uploadFromDataTransfer,
-        isUploading
-    }), [uploadImage, uploadFromClipboard, uploadFromDataTransfer, isUploading]);
+        isUploading,
+    }), [isUploading, uploadFiles, uploadFromClipboard, uploadFromDataTransfer, uploadImage]);
 
-    /**
-     * 处理文件选择
-     */
-    const handleFileSelect = useCallback((e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            uploadImage(file);
-        }
-        // 重置 input 以便可以选择同一文件
-        e.target.value = '';
-    }, [uploadImage]);
+    const handleFileSelect = useCallback((event) => {
+        void uploadFiles(event.target.files);
+        event.target.value = '';
+    }, [uploadFiles]);
 
-    /**
-     * 处理拖拽
-     */
-    const handleDragOver = useCallback((e) => {
-        if (!transferMayContainImageFile(e.dataTransfer)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        e.dataTransfer.dropEffect = 'copy';
+    const handleDragOver = useCallback((event) => {
+        if (!transferMayContainImageFile(event.dataTransfer)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = 'copy';
         setIsDragOver(true);
     }, []);
 
-    const handleDragLeave = useCallback((e) => {
-        if (!transferMayContainImageFile(e.dataTransfer)) return;
-        e.preventDefault();
-        e.stopPropagation();
+    const handleDragLeave = useCallback((event) => {
+        if (!transferMayContainImageFile(event.dataTransfer)) return;
+        event.preventDefault();
+        event.stopPropagation();
         setIsDragOver(false);
     }, []);
 
-    const handleDrop = useCallback((e) => {
-        e.preventDefault();
-        e.stopPropagation();
+    const handleDrop = useCallback((event) => {
+        event.preventDefault();
+        event.stopPropagation();
         setIsDragOver(false);
-
-        void uploadFromDataTransfer(e.dataTransfer);
+        void uploadFromDataTransfer(event.dataTransfer);
     }, [uploadFromDataTransfer]);
 
-    /**
-     * 点击按钮触发文件选择
-     */
     const handleClick = useCallback(() => {
-        if (!disabled && !isUploading) {
-            fileInputRef.current?.click();
-        }
+        if (!disabled && !isUploading) fileInputRef.current?.click();
     }, [disabled, isUploading]);
 
-    // 计算按钮状态样式
-    const getButtonStyle = () => {
-        if (success) return 'bg-green-100 dark:bg-green-900/40 ring-2 ring-green-400';
-        if (isDragOver) return 'bg-pink-100 dark:bg-pink-900/40 ring-2 ring-pink-400 scale-105';
-        if (isUploading) return 'bg-pink-50 dark:bg-pink-900/30';
-        return 'bg-gray-50/50 dark:bg-gray-800/50 hover:bg-pink-50 dark:hover:bg-pink-900/20';
-    };
+    const buttonStyle = successCount > 0
+        ? 'bg-green-100 dark:bg-green-900/40 ring-2 ring-green-400'
+        : isDragOver
+            ? 'bg-pink-100 dark:bg-pink-900/40 ring-2 ring-pink-400 scale-105'
+            : isUploading
+                ? 'bg-pink-50 dark:bg-pink-900/30'
+                : 'bg-gray-50/50 dark:bg-gray-800/50 hover:bg-pink-50 dark:hover:bg-pink-900/20';
 
     return (
         <div className="relative">
-            {/* 隐藏的文件输入 */}
             <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 accept="image/jpeg,image/png,image/gif,image/webp"
                 onChange={handleFileSelect}
                 className="hidden"
             />
 
-            {/* 上传按钮 */}
             <motion.button
+                type="button"
                 onClick={handleClick}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -217,53 +218,50 @@ const ImageUploaderInner = forwardRef(({ onUploadComplete, disabled = false }, r
                 disabled={disabled || isUploading}
                 whileHover={{ scale: disabled || isUploading ? 1 : 1.03 }}
                 whileTap={{ scale: disabled || isUploading ? 1 : 0.97 }}
-                className={`
-                    relative p-2 rounded-xl transition-all duration-300
-                    ${getButtonStyle()}
-                    ${disabled || isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-                    border border-gray-100/50 dark:border-gray-700/50
-                    hover:border-pink-200 dark:hover:border-pink-800
-                    shadow-sm hover:shadow-md
-                    group
-                `}
-                title="上传图片（支持拖拽/粘贴）"
+                className={`group relative rounded-xl border border-gray-100/50 p-2 shadow-sm transition-all duration-300 hover:border-pink-200 hover:shadow-md dark:border-gray-700/50 dark:hover:border-pink-800 ${buttonStyle} ${disabled || isUploading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                title={isUploading ? `正在上传 ${progress.completed}/${progress.total} 张` : '上传图片（支持多选、拖拽和粘贴）'}
             >
                 {isUploading ? (
-                    <Loader2 size={14} className="text-pink-500 animate-spin" />
-                ) : success ? (
+                    <Loader2 size={14} className="animate-spin text-pink-500" />
+                ) : successCount > 0 ? (
                     <Check size={14} className="text-green-500" />
                 ) : (
-                    <Image
-                        size={14}
-                        className={`
-                            transition-colors
-                            ${isDragOver
-                                ? 'text-pink-500'
-                                : 'text-gray-400 group-hover:text-pink-500'
-                            }
-                        `}
-                    />
+                    <Image size={14} className={`transition-colors ${isDragOver ? 'text-pink-500' : 'text-gray-400 group-hover:text-pink-500'}`} />
                 )}
+
+                <AnimatePresence>
+                    {(isUploading && progress.total > 1) || successCount > 1 ? (
+                        <motion.span
+                            initial={{ opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.7 }}
+                            className="absolute -right-2 -top-2 flex min-w-5 items-center justify-center rounded-full bg-pink-400 px-1 text-[9px] font-semibold leading-5 text-white shadow-sm"
+                        >
+                            {isUploading ? `${progress.completed}/${progress.total}` : successCount}
+                        </motion.span>
+                    ) : null}
+                </AnimatePresence>
             </motion.button>
 
-            {/* 错误提示 */}
             <AnimatePresence>
                 {error && (
                     <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.9 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                        className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-xs rounded-lg border border-red-100 dark:border-red-800 shadow-lg whitespace-nowrap"
+                        className="absolute left-1/2 top-full z-50 mt-2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-600 shadow-lg dark:border-red-800 dark:bg-red-900/30 dark:text-red-400"
                     >
                         <AlertCircle size={12} />
                         <span>{error}</span>
                         <button
-                            onClick={(e) => {
-                                e.stopPropagation();
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
                                 setError(null);
                                 if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
                             }}
-                            className="ml-1 p-0.5 hover:bg-red-100 dark:hover:bg-red-800/50 rounded"
+                            className="ml-1 rounded p-0.5 hover:bg-red-100 dark:hover:bg-red-800/50"
+                            title="关闭提示"
                         >
                             <X size={10} />
                         </button>

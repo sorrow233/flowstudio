@@ -7,26 +7,25 @@ import RichTextInput from './RichTextInput';
 import ImageUploader from './ImageUploader';
 import { COLOR_CONFIG } from './InspirationUtils';
 import CodeBlockActionButton from './CodeBlockActionButton';
-import { transferMayContainImageFile } from './imageTransferUtils';
+import { getImageFilesFromTransfer, transferMayContainImageFile } from './imageTransferUtils';
 
 const InspirationComposer = ({ onSubmit, accentHex }) => {
     const { t } = useTranslation();
     const [input, setInput] = useState('');
     const [selectedColorIndex, setSelectedColorIndex] = useState(null);
     const [isImageDragOver, setIsImageDragOver] = useState(false);
+    const [isUploadingImages, setIsUploadingImages] = useState(false);
     const editorRef = useRef(null);
     const imageUploaderRef = useRef(null);
     const imageDragDepthRef = useRef(0);
 
     useEffect(() => {
         const handlePaste = async (event) => {
-            const hasImage = Array.from(event.clipboardData?.items || []).some(
-                (item) => item.type.startsWith('image/')
-            );
+            const imageFiles = getImageFilesFromTransfer(event.clipboardData);
 
-            if (hasImage && imageUploaderRef.current) {
+            if (imageFiles.length > 0 && imageUploaderRef.current) {
                 event.preventDefault();
-                await imageUploaderRef.current.uploadFromClipboard(event.clipboardData);
+                await imageUploaderRef.current.uploadFiles(imageFiles);
             }
         };
 
@@ -45,14 +44,17 @@ const InspirationComposer = ({ onSubmit, accentHex }) => {
         }
     }, []);
 
-    const handleImageUploadComplete = useCallback((imageUrl) => {
+    const handleImageUploadBatchComplete = useCallback((imageUrls) => {
+        if (!Array.isArray(imageUrls) || imageUrls.length === 0) return;
         setInput((prev) => {
             const trimmed = prev.trim();
-            return trimmed ? `${trimmed} ${imageUrl}` : imageUrl;
+            const imageMarkup = imageUrls.join(' ');
+            return trimmed ? `${trimmed} ${imageMarkup}` : imageMarkup;
         });
     }, []);
 
     const handleSubmit = useCallback(async () => {
+        if (isUploadingImages) return false;
         const normalizedInput = input.trim();
         if (!normalizedInput) return false;
 
@@ -67,7 +69,7 @@ const InspirationComposer = ({ onSubmit, accentHex }) => {
         setSelectedColorIndex(null);
         editorRef.current?.clear();
         return true;
-    }, [input, onSubmit, selectedColorIndex]);
+    }, [input, isUploadingImages, onSubmit, selectedColorIndex]);
 
     const handleKeyDown = useCallback((event) => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -191,7 +193,8 @@ const InspirationComposer = ({ onSubmit, accentHex }) => {
 
                             <ImageUploader
                                 ref={imageUploaderRef}
-                                onUploadComplete={handleImageUploadComplete}
+                                onUploadBatchComplete={handleImageUploadBatchComplete}
+                                onUploadStateChange={setIsUploadingImages}
                             />
 
                             <div className="flex-1" />
@@ -204,7 +207,7 @@ const InspirationComposer = ({ onSubmit, accentHex }) => {
                             <button
                                 type="button"
                                 onClick={() => void handleSubmit()}
-                                disabled={!input.trim()}
+                                disabled={!input.trim() || isUploadingImages}
                                 className="flex items-center justify-center p-3 bg-pink-400 dark:bg-pink-500 text-white rounded-xl hover:bg-pink-500 dark:hover:bg-pink-400 disabled:opacity-30 transition-all duration-300 active:scale-95 shadow-lg shadow-pink-200 dark:shadow-pink-900/20"
                             >
                                 <ArrowRight size={18} strokeWidth={2} />
