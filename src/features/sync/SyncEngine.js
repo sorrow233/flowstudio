@@ -202,7 +202,20 @@ export class SyncEngine {
         });
 
         window.addEventListener('online', () => {
-            if (this.isReady && this.isDirty) this.schedulePush();
+            if (!this.isReady || !this.userId || this.hasPermissionError) return;
+            if (this.isDirty) {
+                // 恢复联网后不必等满 30 秒节流，尽快把离线期间的改动推上去。
+                this.retryCount = 0;
+                this.lastPushTime = 0;
+                this.setStatus('syncing');
+                this.schedulePush();
+            } else {
+                this.setStatus('synced');
+            }
+        });
+
+        window.addEventListener('offline', () => {
+            if (this.userId) this.setStatus('offline');
         });
 
         if (this.userId) {
@@ -302,6 +315,34 @@ export class SyncEngine {
         Y.applyUpdate(this.doc, remoteState, 'remote');
         this.lastAppliedRemoteVersion = Math.max(this.lastAppliedRemoteVersion, version || 0);
         console.info(`[SyncEngine] Applied remote state, version: ${version || 0}`);
+
+        // isDirty 只存在内存里：上次会话没推上去的本地改动（断网、连不上 Firestore）刷新后会被遗忘。
+        // 合并远端后若本地仍有云端没有的内容，就标记为待推送。
+        if (!this.isDirty && this.hasLocalChangesMissingFrom(remoteState)) {
+            console.info('[SyncEngine] Local state has changes missing from cloud, scheduling push.');
+            this.isDirty = true;
+            if (this.isReady && this.userId && !this.hasPermissionError) {
+                this.setStatus('syncing');
+                this.schedulePush();
+            }
+        }
+    }
+
+    hasLocalChangesMissingFrom(remoteState) {
+        try {
+            const remoteVector = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(remoteState));
+            const localVector = Y.decodeStateVector(Y.encodeStateVector(this.doc));
+
+            for (const [clientId, clock] of localVector) {
+                if (clock > (remoteVector.get(clientId) || 0)) {
+                    return true;
+                }
+            }
+        } catch (error) {
+            console.warn('[SyncEngine] Failed to compare state vectors:', error);
+        }
+
+        return false;
     }
 
     async handleRemoteSnapshot(snapshot) {
@@ -374,6 +415,13 @@ export class SyncEngine {
 
         // 单个文档路径，不再使用 updates 子集合
         const stateDocRef = this.getStateDocRef();
+
+        // 断网启动：Firestore 内存缓存里没有数据，要等它判定离线（约 10 秒）才回调。
+        // 本地 IndexedDB 才是数据源，直接视为服务端已加载，联网后的快照仍会按 CRDT 合并进来。
+        if (!navigator.onLine) {
+            this.isServerLoaded = true;
+            this.tryReady();
+        }
 
         const unsub = onSnapshot(stateDocRef, (snapshot) => {
             void this.handleRemoteSnapshot(snapshot);
