@@ -5,6 +5,10 @@ import { useSyncedMap } from '../features/sync/useSyncStore';
 const STORAGE_KEY = 'flow_settings_advanced';
 const IMAGE_WEBP_COMPRESSION_STORAGE_KEY = 'flow_settings_image_webp_compression';
 
+function cacheSetting(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* Settings still live in the document. */ }
+}
+
 const SettingsContext = createContext();
 
 export const useSettings = () => {
@@ -46,14 +50,14 @@ export const SettingsProvider = ({ children }) => {
     useEffect(() => {
         if (preferences?.showAdvancedFeatures !== undefined) {
             setLocalShow(preferences.showAdvancedFeatures);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences.showAdvancedFeatures));
+            cacheSetting(STORAGE_KEY, JSON.stringify(preferences.showAdvancedFeatures));
         }
     }, [preferences?.showAdvancedFeatures]);
 
     useEffect(() => {
         if (preferences?.compressImagesToWebp !== undefined) {
             setLocalCompressImagesToWebp(preferences.compressImagesToWebp);
-            localStorage.setItem(
+            cacheSetting(
                 IMAGE_WEBP_COMPRESSION_STORAGE_KEY,
                 JSON.stringify(preferences.compressImagesToWebp)
             );
@@ -63,7 +67,7 @@ export const SettingsProvider = ({ children }) => {
     const toggleAdvancedFeatures = () => {
         const newValue = !showAdvancedFeatures;
         setLocalShow(newValue);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newValue));
+        cacheSetting(STORAGE_KEY, JSON.stringify(newValue));
         if (doc) {
             set('showAdvancedFeatures', newValue);
         }
@@ -72,7 +76,7 @@ export const SettingsProvider = ({ children }) => {
     const toggleCompressImagesToWebp = () => {
         const newValue = !compressImagesToWebp;
         setLocalCompressImagesToWebp(newValue);
-        localStorage.setItem(IMAGE_WEBP_COMPRESSION_STORAGE_KEY, JSON.stringify(newValue));
+        cacheSetting(IMAGE_WEBP_COMPRESSION_STORAGE_KEY, JSON.stringify(newValue));
         if (doc) {
             set('compressImagesToWebp', newValue);
         }

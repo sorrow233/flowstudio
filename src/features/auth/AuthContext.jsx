@@ -7,7 +7,8 @@ import {
     createUserWithEmailAndPassword,
     signOut,
     GoogleAuthProvider,
-    signInWithPopup
+    signInWithPopup,
+    browserPopupRedirectResolver
 } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import {
@@ -35,7 +36,7 @@ export const AuthProvider = ({ children }) => {
     const [isAuthReady, setIsAuthReady] = useState(false);
     const [isEmailLinkReady, setIsEmailLinkReady] = useState(typeof window === 'undefined');
     const [emailLinkState, setEmailLinkState] = useState(DEFAULT_EMAIL_LINK_STATE);
-    const emailLinkInitRef = useRef(false);
+    const emailLinkInitRef = useRef(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -60,7 +61,7 @@ export const AuthProvider = ({ children }) => {
 
     const loginWithGoogle = () => {
         const provider = new GoogleAuthProvider();
-        return signInWithPopup(auth, provider);
+        return signInWithPopup(auth, provider, browserPopupRedirectResolver);
     };
 
     const sendEmailLoginLink = useCallback(async (email) => {
@@ -137,45 +138,24 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     useEffect(() => {
-        if (emailLinkInitRef.current) return;
-        emailLinkInitRef.current = true;
-
-        let cancelled = false;
-
         const resolveEmailLink = async () => {
-            if (typeof window === 'undefined' || !isSignInWithEmailLink(auth, window.location.href)) {
-                if (!cancelled) {
-                    setIsEmailLinkReady(true);
-                }
-                return;
-            }
-
+            if (!isSignInWithEmailLink(auth, window.location.href)) return;
             const rememberedEmail = getRememberedEmailLinkEmail();
-
             if (!rememberedEmail) {
-                if (!cancelled) {
-                    setEmailLinkState({
-                        status: 'needs_email',
-                        error: '为了安全起见，请再次输入接收登录邮件的邮箱地址。',
-                        email: '',
-                    });
-                    setIsEmailLinkReady(true);
-                }
+                setEmailLinkState({
+                    status: 'needs_email',
+                    error: '为了安全起见，请再次输入接收登录邮件的邮箱地址。',
+                    email: '',
+                });
                 return;
             }
-
             await completeEmailLinkSignIn(rememberedEmail);
-
-            if (!cancelled) {
-                setIsEmailLinkReady(true);
-            }
         };
 
-        void resolveEmailLink();
-
-        return () => {
-            cancelled = true;
-        };
+        emailLinkInitRef.current ??= resolveEmailLink();
+        emailLinkInitRef.current
+            .catch(() => setEmailLinkState({ status: 'error', error: '登录链接读取失败', email: '' }))
+            .finally(() => setIsEmailLinkReady(true));
     }, [completeEmailLinkSignIn]);
 
     const loading = !isAuthReady || !isEmailLinkReady;
@@ -195,7 +175,12 @@ export const AuthProvider = ({ children }) => {
                 emailLinkState,
             }}
         >
-            {!loading && children}
+            {loading ? (
+                <div role="status" className="min-h-screen grid place-content-center text-center gap-4 text-gray-600 dark:text-gray-300">
+                    <p>Ember 正在恢复登录…</p>
+                    <button type="button" onClick={() => window.location.reload()}>重新加载</button>
+                </div>
+            ) : children}
         </AuthContext.Provider>
     );
 };

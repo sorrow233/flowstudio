@@ -1,64 +1,33 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { SyncEngine } from './SyncEngine';
+import { createCloudTransport } from './cloudTransport';
 
-// Re-export hooks for backward compatibility or cleaner imports
 export { useSyncedMap } from './hooks/useSyncedMap';
 export { useSyncedProjects, useProjectMigration } from './hooks/useSyncedProjects';
 export { useDataMigration } from './hooks/useDataMigration';
 export { useSyncedCategories } from './hooks/useSyncedCategories';
 
-// Global Map to store SyncEngines (one per docId)
-const engineMap = new Map();
-
-export const useSyncStore = (docId, initialData = {}) => {
-    const { user } = useAuth();
-    const [status, setStatus] = useState('disconnected');
-    const [pendingCount, setPendingCount] = useState(0);
-    const [syncedDoc, setSyncedDoc] = useState(null);
+export const useSyncStore = (docId) => {
+    const uid = useAuth().user?.uid;
+    const current = useRef(null);
+    const [state, setState] = useState(null);
 
     useEffect(() => {
-        if (!docId) return;
-
-        // 1. Get or Create Engine
-        let engine = engineMap.get(docId);
-        if (!engine) {
-            engine = new SyncEngine(docId, user?.uid, initialData);
-            engineMap.set(docId, engine);
-        } else {
-            // Update user if changed (e.g. login/logout)
-            engine.setUserId(user?.uid || null);
-        }
-
-        setSyncedDoc(engine.getDoc());
-
-        // 2. Subscribe to State Changes
-        const unsubscribe = engine.subscribe((state) => {
-            setStatus(state.status);
-            setPendingCount(state.pendingCount);
-        });
-
+        const engine = new SyncEngine(docId, uid, uid ? createCloudTransport(uid, docId) : null);
+        current.current = engine;
+        const unsubscribe = engine.subscribe(snapshot => setState({ ...snapshot, doc: engine.doc }));
         return () => {
             unsubscribe();
-            // Optional: destroy engine if no longer needed by any component?
-            // For now, we keep it alive for cache.
+            engine.destroy();
+            current.current = null;
         };
+    }, [docId, uid]);
 
-    }, [docId, user]);
+    const update = useCallback((key, value) => current.current?.doc.getMap('data').set(key, value), []);
+    const immediateSync = useCallback(() => current.current?.immediateSync(), []);
+    const forceSync = useCallback(() => current.current?.forceSync(), []);
+    const flushBeforeLogout = useCallback(ms => current.current?.flushBeforeLogout(ms), []);
 
-    // Helper to update data
-    const update = useCallback((field, value) => {
-        if (!syncedDoc) return;
-        syncedDoc.transact(() => {
-            syncedDoc.getMap('data').set(field, value);
-        });
-    }, [syncedDoc]);
-
-    // 获取当前引擎实例以调用 immediateSync
-    const immediateSync = useCallback(() => {
-        const engine = engineMap.get(docId);
-        engine?.immediateSync();
-    }, [docId]);
-
-    return { doc: syncedDoc, status, update, pendingCount, immediateSync };
+    return { ...state, update, immediateSync, forceSync, flushBeforeLogout };
 };

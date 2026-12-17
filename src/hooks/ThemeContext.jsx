@@ -1,29 +1,37 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSync } from '../features/sync/SyncContext';
 import { useSyncedMap } from '../features/sync/useSyncStore';
+import {
+    LEGACY_THEME_KEYS,
+    THEME_META_COLORS,
+    THEME_MODE_STORAGE_KEY,
+    getNextThemeMode,
+    normalizeThemeMode,
+    readStoredThemeMode,
+    resolveSyncedThemeMode,
+    resolveTheme,
+} from './themeUtils';
 
-const ThemeContext = createContext();
-const THEME_KEY = 'theme';
-const THEME_OVERRIDE_KEY = 'theme-override';
-const THEME_MANUAL_UNTIL_KEY = 'theme-manual-until';
-const MANUAL_THEME_LOCK_MS = 5 * 60 * 60 * 1000;
+const ThemeContext = createContext(null);
 
-// 获取系统主题偏好
 const getSystemTheme = () => {
-    if (typeof window !== 'undefined' && window.matchMedia) {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
         return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     return 'light';
 };
 
-const parseTimestamp = (value) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
+const persistLocalThemeMode = (mode) => {
+    if (typeof window === 'undefined') return;
+    try {
+        window.localStorage.setItem(THEME_MODE_STORAGE_KEY, mode);
+        for (const legacyKey of LEGACY_THEME_KEYS) {
+            window.localStorage.removeItem(legacyKey);
+        }
+    } catch {
+        // Ignore storage quota or private-mode restrictions
+    }
 };
-
-const isManualLockActive = (manualUntil) => manualUntil > Date.now();
-
-const normalizeTheme = (value) => (value === 'dark' || value === 'light' ? value : null);
 
 export function useTheme() {
     const context = useContext(ThemeContext);
@@ -33,151 +41,154 @@ export function useTheme() {
     return context;
 }
 
-// 内部 Provider，需要在 SyncProvider 内使用
 function ThemeProviderInner({ children }) {
-    // 同步
-    const { doc } = useSync();
-    const { data: preferences, set } = useSyncedMap(doc, 'user_preferences');
+    const { doc, immediateSync } = useSync();
+    const { data: preferences } = useSyncedMap(doc, 'user_preferences');
 
-    const getStoredManualUntil = () => {
-        if (typeof window === 'undefined') return 0;
-        return parseTimestamp(localStorage.getItem(THEME_MANUAL_UNTIL_KEY));
-    };
-
-    const [theme, setThemeState] = useState(() => {
-        const savedTheme = normalizeTheme(localStorage.getItem(THEME_KEY));
-        const hasOverride = localStorage.getItem(THEME_OVERRIDE_KEY) === 'true';
-        const manualUntil = getStoredManualUntil();
-
-        if (hasOverride && isManualLockActive(manualUntil) && savedTheme) {
-            return savedTheme;
-        }
-        return savedTheme || getSystemTheme();
+    const [themeMode, setThemeModeState] = useState(() => {
+        try { return readStoredThemeMode(window.localStorage); } catch { return 'system'; }
     });
+    const [systemTheme, setSystemTheme] = useState(() => getSystemTheme());
 
-    const [manualUntil, setManualUntilState] = useState(() => getStoredManualUntil());
+    const resolvedTheme = resolveTheme(themeMode, systemTheme);
+    const pendingCloudModeRef = useRef(null);
 
-    const applyTheme = (nextTheme, nextManualUntil = 0) => {
-        localStorage.setItem(THEME_KEY, nextTheme);
+    const writeCloudThemeMode = useCallback((targetDoc, mode) => {
+        if (!targetDoc) return false;
+        targetDoc.transact(() => {
+            const map = targetDoc.getMap('user_preferences');
+            map.set('themeMode', mode);
+            map.delete('themeOverride');
+            map.delete('themeManualUntil');
+            map.delete('theme');
+        });
+        immediateSync?.();
+        return true;
+    }, [immediateSync]);
 
-        if (isManualLockActive(nextManualUntil)) {
-            localStorage.setItem(THEME_OVERRIDE_KEY, 'true');
-            localStorage.setItem(THEME_MANUAL_UNTIL_KEY, String(nextManualUntil));
-            setManualUntilState(nextManualUntil);
-        } else {
-            localStorage.removeItem(THEME_OVERRIDE_KEY);
-            localStorage.removeItem(THEME_MANUAL_UNTIL_KEY);
-            setManualUntilState(0);
-        }
-
-        setThemeState(nextTheme);
-    };
-
-    const syncThemeToCloud = (nextTheme, nextManualUntil = 0) => {
-        if (!doc) return;
-
-        const hasManualLock = isManualLockActive(nextManualUntil);
-        set('theme', nextTheme);
-        set('themeOverride', hasManualLock);
-        set('themeManualUntil', hasManualLock ? nextManualUntil : 0);
-    };
-
-    // 从云端同步主题设置
+    // Flush any user-initiated theme change triggered before Y.Doc became ready
     useEffect(() => {
-        if (!preferences) return;
+        if (!doc || pendingCloudModeRef.current === null) return;
+        const queuedMode = pendingCloudModeRef.current;
+        pendingCloudModeRef.current = null;
+        writeCloudThemeMode(doc, queuedMode);
+    }, [doc, writeCloudThemeMode]);
 
-        const syncedTheme = normalizeTheme(preferences.theme);
-        const syncedOverride = preferences.themeOverride === true;
-        const syncedManualUntil = parseTimestamp(preferences.themeManualUntil);
-        const hasActiveManualLock = syncedOverride && isManualLockActive(syncedManualUntil);
-
-        if (hasActiveManualLock) {
-            applyTheme(syncedTheme || getSystemTheme(), syncedManualUntil);
-            return;
-        }
-
-        // 手动锁定已过期，回到系统主题并同步，确保所有设备恢复跟随
-        if (syncedOverride && !hasActiveManualLock) {
-            const systemTheme = getSystemTheme();
-            applyTheme(systemTheme, 0);
-            syncThemeToCloud(systemTheme, 0);
-            return;
-        }
-
-        // 跟随模式：优先使用云端主题以保证多设备一致
-        const followTheme = syncedTheme || getSystemTheme();
-        applyTheme(followTheme, 0);
-
-        // 清理遗留字段（如旧数据没有 theme 或残留 manualUntil）
-        if (!syncedTheme || syncedManualUntil > 0) {
-            syncThemeToCloud(followTheme, 0);
-        }
-    }, [doc, preferences?.theme, preferences?.themeOverride, preferences?.themeManualUntil, set]);
-
-    // 手动锁定到期后自动恢复系统跟随
+    // Sync Cloud -> Local strictly on preferences?.themeMode (never auto-write on mount)
     useEffect(() => {
-        if (!isManualLockActive(manualUntil)) return;
+        const syncedMode = resolveSyncedThemeMode(preferences);
+        if (!syncedMode || pendingCloudModeRef.current !== null) return;
 
-        const timeoutId = window.setTimeout(() => {
-            const systemTheme = getSystemTheme();
-            applyTheme(systemTheme, 0);
-            syncThemeToCloud(systemTheme, 0);
-        }, manualUntil - Date.now());
+        setThemeModeState((prev) => (prev === syncedMode ? prev : syncedMode));
+        persistLocalThemeMode(syncedMode);
+    }, [preferences?.themeMode]);
 
-        return () => window.clearTimeout(timeoutId);
-    }, [manualUntil, doc, set]);
-
-    // 应用主题到 DOM
-    useEffect(() => {
-        const root = window.document.documentElement;
+    // Synchronously apply class, data attribute, color-scheme, and Safari theme-color meta
+    useLayoutEffect(() => {
+        if (typeof document === 'undefined') return;
+        const root = document.documentElement;
         root.classList.remove('light', 'dark');
-        root.classList.add(theme);
-        localStorage.setItem(THEME_KEY, theme);
-    }, [theme]);
+        root.classList.add(resolvedTheme);
+        root.dataset.themeMode = themeMode;
+        root.style.colorScheme = resolvedTheme;
 
-    // 监听系统主题变化
+        const themeMeta = document.getElementById('theme-color-meta')
+            || document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+            themeMeta.setAttribute('content', THEME_META_COLORS[resolvedTheme] || THEME_META_COLORS.light);
+        }
+    }, [resolvedTheme, themeMode]);
+
+    // Listen to OS day/night changes, foreground resume, and same-browser cross-tab updates
     useEffect(() => {
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        if (typeof window === 'undefined') return undefined;
 
-        const handleSystemThemeChange = (e) => {
-            const newSystemTheme = e.matches ? 'dark' : 'light';
-            const hasManualLock = isManualLockActive(parseTimestamp(localStorage.getItem(THEME_MANUAL_UNTIL_KEY)));
-            if (hasManualLock) return;
-
-            applyTheme(newSystemTheme, 0);
-            syncThemeToCloud(newSystemTheme, 0);
+        const syncSystemTheme = () => {
+            const nextSystem = getSystemTheme();
+            setSystemTheme((prev) => (prev === nextSystem ? prev : nextSystem));
         };
 
-        mediaQuery.addEventListener('change', handleSystemThemeChange);
-        return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
-    }, [doc, set]);
+        const mediaQuery = typeof window.matchMedia === 'function'
+            ? window.matchMedia('(prefers-color-scheme: dark)')
+            : null;
 
-    const toggleTheme = () => {
-        const newTheme = theme === 'light' ? 'dark' : 'light';
-        const lockUntil = Date.now() + MANUAL_THEME_LOCK_MS;
+        const handleMediaChange = (event) => {
+            const nextSystem = event.matches ? 'dark' : 'light';
+            setSystemTheme((prev) => (prev === nextSystem ? prev : nextSystem));
+        };
 
-        applyTheme(newTheme, lockUntil);
-        syncThemeToCloud(newTheme, lockUntil);
-    };
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                syncSystemTheme();
+            }
+        };
 
-    const useSystemTheme = () => {
-        const systemTheme = getSystemTheme();
-        applyTheme(systemTheme, 0);
-        syncThemeToCloud(systemTheme, 0);
-    };
+        const handleStorageChange = (event) => {
+            if (event.key !== THEME_MODE_STORAGE_KEY) return;
+            const nextMode = normalizeThemeMode(event.newValue);
+            if (nextMode) {
+                setThemeModeState((prev) => (prev === nextMode ? prev : nextMode));
+            }
+        };
+
+        if (mediaQuery) {
+            if (typeof mediaQuery.addEventListener === 'function') {
+                mediaQuery.addEventListener('change', handleMediaChange);
+            } else if (typeof mediaQuery.addListener === 'function') {
+                mediaQuery.addListener(handleMediaChange);
+            }
+        }
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('focus', syncSystemTheme);
+        window.addEventListener('pageshow', syncSystemTheme);
+        window.addEventListener('storage', handleStorageChange);
+
+        return () => {
+            if (mediaQuery) {
+                if (typeof mediaQuery.removeEventListener === 'function') {
+                    mediaQuery.removeEventListener('change', handleMediaChange);
+                } else if (typeof mediaQuery.removeListener === 'function') {
+                    mediaQuery.removeListener(handleMediaChange);
+                }
+            }
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('focus', syncSystemTheme);
+            window.removeEventListener('pageshow', syncSystemTheme);
+            window.removeEventListener('storage', handleStorageChange);
+        };
+    }, []);
+
+    const commitThemeMode = useCallback((nextMode) => {
+        const normalized = normalizeThemeMode(nextMode) || 'system';
+        setThemeModeState(normalized);
+        persistLocalThemeMode(normalized);
+
+        if (doc) {
+            pendingCloudModeRef.current = null;
+            writeCloudThemeMode(doc, normalized);
+        } else {
+            pendingCloudModeRef.current = normalized;
+        }
+
+        return normalized;
+    }, [doc, writeCloudThemeMode]);
+
+    const toggleTheme = useCallback(() => {
+        const nextMode = getNextThemeMode(themeMode, systemTheme);
+        return commitThemeMode(nextMode);
+    }, [themeMode, systemTheme, commitThemeMode]);
+
+    const useSystemTheme = useCallback(() => commitThemeMode('system'), [commitThemeMode]);
 
     const value = {
-        isDark: theme === 'dark',
-        theme,
-        isManualThemeLocked: isManualLockActive(manualUntil),
-        manualThemeLockUntil: manualUntil,
+        isDark: resolvedTheme === 'dark',
+        theme: resolvedTheme,
+        themeMode,
+        systemTheme,
         toggleTheme,
-        setTheme: (newTheme) => {
-            const normalized = normalizeTheme(newTheme) || 'light';
-            const lockUntil = Date.now() + MANUAL_THEME_LOCK_MS;
-            applyTheme(normalized, lockUntil);
-            syncThemeToCloud(normalized, lockUntil);
-        },
+        setThemeMode: commitThemeMode,
+        setTheme: commitThemeMode,
         useSystemTheme,
     };
 
@@ -188,7 +199,6 @@ function ThemeProviderInner({ children }) {
     );
 }
 
-// 外层 Provider，保持向后兼容
 export function ThemeProvider({ children }) {
     return <ThemeProviderInner>{children}</ThemeProviderInner>;
 }

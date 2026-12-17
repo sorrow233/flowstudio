@@ -93,7 +93,7 @@ const InspirationModule = () => {
     const { user } = useAuth();
     const { isIOS } = useIOSStandalone();
     // Sync - 使用 immediateSync 实现即时同步
-    const { doc, immediateSync, status } = useSync();
+    const { doc, immediateSync, status, isReady: syncEngineReady } = useSync();
     const isReady = status === 'synced';
 
     // Custom Categories
@@ -108,7 +108,8 @@ const InspirationModule = () => {
         'inspiration_categories',
         INSPIRATION_CATEGORIES,
         {
-            initializeDefaults: status === 'synced',
+            initializeDefaults: syncEngineReady,
+            isReady: syncEngineReady,
             cleanupDuplicates: true,
         }
     );

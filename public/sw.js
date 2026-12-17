@@ -70,6 +70,13 @@ function isCacheableHtml(response) {
     return response && response.ok && (response.headers.get('content-type') || '').includes('text/html');
 }
 
+function validAsset(url, response) {
+    const type = response.headers.get('content-type') || '';
+    if (url.endsWith('.js')) return /javascript|ecmascript/i.test(type);
+    if (url.endsWith('.css')) return type.includes('text/css');
+    return true;
+}
+
 async function precacheShell() {
     const cache = await caches.open(SHELL_CACHE);
 
@@ -83,7 +90,7 @@ async function precacheShell() {
     await Promise.all(PRECACHE_URLS.map(async (url) => {
         try {
             const response = await fetch(url, { cache: 'reload', credentials: 'same-origin' });
-            if (response.ok) {
+            if (response.ok && validAsset(url, response)) {
                 await cache.put(url, await toCleanResponse(response));
             }
         } catch (error) {
@@ -163,10 +170,11 @@ async function handleNavigation(event) {
 
 async function cacheFirst(request, cacheName, maxEntries) {
     const cached = await caches.match(request, MATCH_OPTIONS);
-    if (cached) return cached;
+    const path = new URL(request.url).pathname;
+    if (cached && validAsset(path, cached)) return cached;
 
     const response = await fetch(request);
-    if (response.ok || response.type === 'opaque') {
+    if ((response.ok || response.type === 'opaque') && validAsset(path, response)) {
         const cache = await caches.open(cacheName);
         await cache.put(request, response.clone());
         if (maxEntries) void trimCache(cacheName, maxEntries);

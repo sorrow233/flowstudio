@@ -1,9 +1,45 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
+
+function flowServiceWorkerSync() {
+    return {
+        name: 'flow-service-worker-sync',
+        closeBundle() {
+            const distDir = path.resolve(__dirname, 'dist');
+            const swPath = path.join(distDir, 'sw.js');
+            const assetsDir = path.join(distDir, 'assets');
+            if (!fs.existsSync(swPath) || !fs.existsSync(assetsDir)) return;
+
+            const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'));
+            const assetFiles = fs.readdirSync(assetsDir)
+                .filter((name) => /\.(js|css)$/.test(name))
+                .sort()
+                .map((name) => `/assets/${name}`);
+            const staticFiles = [
+                '/apple-touch-icon.png',
+                ...assetFiles,
+                '/favicon-16x16.png',
+                '/favicon-32x32.png',
+                '/favicon-64x64.png',
+                '/icon-192.png',
+                '/site.webmanifest',
+            ];
+            const buildId = `${pkg.version || '2.12.3'}-${Date.now().toString(36)}-ember5`;
+            let sw = fs.readFileSync(swPath, 'utf8');
+            sw = sw.replace(/const BUILD_ID = "[^"]*";/, `const BUILD_ID = "${buildId}";`);
+            sw = sw.replace(
+                /const PRECACHE_URLS = \[[\s\S]*?\];/,
+                `const PRECACHE_URLS = ${JSON.stringify(staticFiles, null, 4)};`
+            );
+            fs.writeFileSync(swPath, sw);
+        },
+    };
+}
 
 export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), flowServiceWorkerSync()],
     build: {
         rollupOptions: {
             output: {

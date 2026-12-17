@@ -66,8 +66,10 @@ function getFirestoreDocumentPath(userId, roomId) {
     return `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/users/${userId}/rooms/${roomId}`;
 }
 
-export async function fetchFirestoreDoc({ token, userId, roomId }) {
-    const response = await fetchWithRetry(getFirestoreDocUrl(userId, roomId), {
+export async function fetchFirestoreDoc({ token, userId, roomId, fields = [] }) {
+    const url = new URL(getFirestoreDocUrl(userId, roomId));
+    fields.forEach(field => url.searchParams.append('mask.fieldPaths', field));
+    const response = await fetchWithRetry(url.href, {
         method: 'GET',
         headers: {
             Authorization: `Bearer ${token}`,
@@ -101,7 +103,7 @@ export function getStateMeta(stateDoc) {
     };
 }
 
-export async function loadBase64State({ token, userId, roomId, stateDoc }) {
+export async function loadBase64State({ token, userId, roomId, stateDoc, verifyVersion = false }) {
     const fields = stateDoc?.fields || {};
     const meta = getStateMeta(stateDoc);
 
@@ -113,6 +115,7 @@ export async function loadBase64State({ token, userId, roomId, stateDoc }) {
         return '';
     }
 
+    if (!Number.isSafeInteger(meta.chunkCount) || meta.chunkCount > 64) throw new Error('Invalid chunk count');
     const chunkDocs = await Promise.all(
         Array.from({ length: meta.chunkCount }, (_, index) => {
             const chunkDocId = getStateChunkDocId(roomId, index);
@@ -121,6 +124,10 @@ export async function loadBase64State({ token, userId, roomId, stateDoc }) {
     );
 
     return chunkDocs.map((chunkDoc, index) => {
+        if (verifyVersion && (Number(parseFirestoreField(chunkDoc?.fields?.version)) !== meta.version ||
+            Number(parseFirestoreField(chunkDoc?.fields?.index)) !== index)) {
+            throw Object.assign(new Error('Sync chunks changed during read'), { code: 'chunk-mismatch' });
+        }
         if (!chunkDoc?.fields) {
             throw new Error(`Missing sync state chunk: ${index + 1}/${meta.chunkCount}`);
         }
@@ -153,6 +160,7 @@ export async function commitEncodedState({
     encodedState,
     previousMeta,
     sessionId = 'flow-ai-api',
+    delta = null,
 }) {
     const base64State = uint8ArrayToBase64(encodedState);
     const chunks = splitStateIntoChunks(base64State);
@@ -173,6 +181,9 @@ export async function commitEncodedState({
 
     if (!useChunkedState) {
         mainFields.state = { stringValue: base64State };
+    } else if (delta && delta.length <= 96000) {
+        mainFields.delta = { stringValue: delta };
+        mainFields.deltaVersion = { integerValue: String(nextVersion) };
     }
 
     const mainWrite = {
@@ -181,7 +192,7 @@ export async function commitEncodedState({
             fields: mainFields,
         },
         updateMask: {
-            fieldPaths: ['state', 'stateEncoding', 'stateChunkCount', 'version', 'updatedAt', 'userId', 'sessionId'],
+            fieldPaths: ['state', 'delta', 'deltaVersion', 'stateEncoding', 'stateChunkCount', 'version', 'updatedAt', 'userId', 'sessionId'],
         },
     };
 

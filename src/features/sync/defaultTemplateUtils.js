@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_SOURCE } from '../../data/defaultTemplate';
+import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_SOURCE } from '../../data/defaultTemplate.js';
 
 const DEFAULT_TEMPLATE_IDS = new Set(
     (DEFAULT_TEMPLATE.inspirations || [])

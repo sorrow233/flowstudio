@@ -16,7 +16,9 @@ const getDismissState = () => {
         };
     }
 
-    const rawValue = window.localStorage.getItem(STORAGE_KEY);
+    let rawValue;
+    try { rawValue = window.localStorage.getItem(STORAGE_KEY); }
+    catch { return { dismissedUntil: 0, permanentlyDismissed: true }; }
     if (rawValue === PERMANENT_DISMISS_VALUE) {
         return {
             dismissedUntil: Number.POSITIVE_INFINITY,
@@ -34,7 +36,7 @@ const getDismissState = () => {
 
 const setDismissValue = (value) => {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(STORAGE_KEY, String(value));
+    try { window.localStorage.setItem(STORAGE_KEY, String(value)); } catch { /* restricted storage */ }
 };
 
 export function useIOSHomeScreenPrompt() {

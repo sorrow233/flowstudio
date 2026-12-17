@@ -1,6 +1,6 @@
 import React from 'react';
-import { RefreshCw, WifiOff, Cloud, CheckCircle2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { RefreshCw, WifiOff, Cloud, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 /**
  * SyncStatus Component
@@ -30,28 +30,35 @@ const SyncStatus = ({ status, pendingCount = 0, themeColor }) => {
 
                 return {
                     icon: <div className={`w-2 h-2 rounded-full ${dotColor} ${shadowColor}`} />,
-                    text: 'Synced',
+                    text: '已同步',
                     color: `${textColor} ${bgColor}`,
                     tooltip: 'All changes saved to cloud'
                 };
             case 'syncing':
                 return {
                     icon: <RefreshCw size={14} className="animate-spin text-amber-500" />,
-                    text: pendingCount > 0 ? `Saving (${pendingCount})...` : 'Saving...',
+                    text: pendingCount > 0 ? '待上传' : '核对中…',
                     color: 'text-amber-600 bg-amber-50/50',
                     tooltip: 'Syncing changes to cloud...'
                 };
             case 'offline':
                 return {
                     icon: <WifiOff size={14} className="text-gray-400" />,
-                    text: 'Offline',
+                    text: '离线',
                     color: 'text-gray-500 bg-gray-100/50',
                     tooltip: 'Changes saved to device. Will sync when online.'
+                };
+            case 'error':
+                return {
+                    icon: <AlertCircle size={14} className="text-rose-500" />,
+                    text: '同步受阻',
+                    color: 'text-rose-600 bg-rose-50/70',
+                    tooltip: 'Sync hit an error. Tap to inspect and retry.'
                 };
             default: // disconnected
                 return {
                     icon: <Cloud size={14} className="text-gray-400" />,
-                    text: 'Connecting...',
+                    text: '连接中…',
                     color: 'text-gray-500 bg-gray-100/50',
                     tooltip: 'Connecting to sync server...'
                 };

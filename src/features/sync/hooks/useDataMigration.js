@@ -5,16 +5,18 @@ import { removeDefaultTemplateItems } from '../defaultTemplateUtils';
 
 // --- Data Migration Hook ---
 // V3: Strict deduplication, skip seeding for logged-in users
-export const useDataMigration = (doc, isLoggedIn = false, syncStatus = 'disconnected') => {
+export const useDataMigration = (doc, isLoggedIn = false, isReady = false) => {
     useEffect(() => {
-        if (!doc || syncStatus === 'disconnected') return;
+        if (!doc || !isReady) return;
 
         // V3: Force command migration with strict deduplication
         const MIGRATION_KEY = 'flowstudio_migration_v3_completed';
 
         const migrate = () => {
             // 1. Check if v3 migration already ran
-            if (localStorage.getItem(MIGRATION_KEY)) {
+            let migrated;
+            try { migrated = localStorage.getItem(MIGRATION_KEY); } catch { return; }
+            if (migrated) {
                 console.info("[Migration] v3 already completed, skipping.");
                 return;
             }
@@ -78,7 +80,7 @@ export const useDataMigration = (doc, isLoggedIn = false, syncStatus = 'disconne
             });
 
             // Mark migration as completed
-            localStorage.setItem(MIGRATION_KEY, 'true');
+            try { localStorage.setItem(MIGRATION_KEY, 'true'); } catch { /* storage full */ }
             console.info("[Migration] v3 Completed.");
         };
 
@@ -141,5 +143,5 @@ export const useDataMigration = (doc, isLoggedIn = false, syncStatus = 'disconne
         migrate();
         seedDefaultTemplateIfEmpty();
 
-    }, [doc, isLoggedIn, syncStatus]);
+    }, [doc, isLoggedIn, isReady]);
 };

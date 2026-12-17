@@ -15,13 +15,13 @@ const InspirationArchiveModule = () => {
     const { t } = useTranslation();
     usePageTitle(t('inspiration.archiveTitle', '灵感存档'));
     const navigate = useNavigate();
-    const { doc, immediateSync } = useSync();
+    const { doc, immediateSync, isReady: syncEngineReady } = useSync();
     const { projects: allProjects, updateProject, removeProject } = useSyncedProjects(doc, 'all_projects');
     const { categories: syncedCategories } = useSyncedCategories(
         doc,
         'inspiration_categories',
         INSPIRATION_CATEGORIES,
-        { initializeDefaults: false, cleanupDuplicates: true }
+        { initializeDefaults: false, cleanupDuplicates: true, isReady: syncEngineReady }
     );
     const [copiedId, setCopiedId] = React.useState(null);
     const categories = useMemo(() => {

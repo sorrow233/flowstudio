@@ -215,7 +215,18 @@
         })();
     </script>
 
-    <div id="root"></div>
+    <div id="root">
+        <div role="status" style="padding: 20vh 1rem; text-align: center; color: #888">
+            正在打开 Ember…
+            <button hidden id="retry-start" type="button" onclick="location.reload()">重新加载</button>
+        </div>
+    </div>
+    <script>
+        setTimeout(function () {
+            var button = document.getElementById('retry-start');
+            if (button) button.hidden = false;
+        }, 5000);
+    </script>
 
     <script>
         (function () {

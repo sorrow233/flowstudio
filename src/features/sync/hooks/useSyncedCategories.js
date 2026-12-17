@@ -22,6 +22,7 @@ export const useSyncedCategories = (
         initializeDefaults = true,
         cleanupDuplicates = true,
         ensureDefaultsPresent = false,
+        isReady = true,
     } = options;
     const [categories, setCategories] = useState([]);
 
@@ -88,7 +89,7 @@ export const useSyncedCategories = (
         };
 
         const seedDefaultsIfNeeded = () => {
-            if (!initializeDefaults) return false;
+            if (!initializeDefaults || !isReady) return false;
             if (yArray.length > 0) return false;
 
             doc.transact(() => {
@@ -106,7 +107,7 @@ export const useSyncedCategories = (
         };
 
         const ensureMissingDefaults = () => {
-            if (!initializeDefaults || !ensureDefaultsPresent) return false;
+            if (!initializeDefaults || !ensureDefaultsPresent || !isReady) return false;
             if (!Array.isArray(defaultCategories) || defaultCategories.length === 0) return false;
 
             const existingIds = new Set(
@@ -137,10 +138,9 @@ export const useSyncedCategories = (
         };
 
         const handleChange = () => {
-            const seeded = seedDefaultsIfNeeded();
-            const ensured = ensureMissingDefaults();
-            const deduped = dedupeCategories();
-            if (seeded || ensured || deduped) return;
+            seedDefaultsIfNeeded();
+            ensureMissingDefaults();
+            if (isReady) dedupeCategories();
             setCategories(sortCategoriesByOrder(yArray.toJSON()));
         };
 
@@ -150,7 +150,7 @@ export const useSyncedCategories = (
         return () => {
             yArray.unobserveDeep(handleChange);
         };
-    }, [arrayName, cleanupDuplicates, defaultCategories, doc, ensureDefaultsPresent, initializeDefaults]);
+    }, [arrayName, cleanupDuplicates, defaultCategories, doc, ensureDefaultsPresent, initializeDefaults, isReady]);
 
     const addCategory = useCallback((category) => {
         if (!doc) return;
