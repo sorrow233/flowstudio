@@ -6,6 +6,15 @@ export async function onRequest(context) {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Never let Pages' SPA fallback poison an immutable module URL.
+    if (/^\/assets\/.*\.(m?js|css)$/i.test(path)) {
+        const response = await context.next();
+        if (/^text\/html\b/i.test(response.headers.get('content-type') || '')) {
+            return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+        }
+        return response;
+    }
+
     // 1. 跳过静态资源 (简单的扩展名检查)
     if (path.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|json|map|woff|woff2|ttf)$/)) {
         return context.next();
