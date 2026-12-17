@@ -100,3 +100,43 @@ test('缓存结果或未确认写入不能当作首次云端读取成功', async
         await assert.rejects(readFirestoreRoom('flowstudio_v1', { metadata }), /服务端快照/);
     }
 });
+
+test('单条灵感增量随事务发布，相邻版本直接读取，首次加载仍取完整快照', async () => {
+    const docs = new Map();
+    const get = async id => ({ exists: () => docs.has(id), data: () => docs.get(id) });
+    const tx = { get, set: (id, data) => docs.set(id, data) };
+    const room = 'flowstudio_v1';
+    const doc = new Y.Doc();
+    doc.getArray('all_projects').push([{ id: 'one', text: 'x'.repeat(550000) }]);
+    const replica = new RoomReplica(new Y.Doc());
+    const push = (base, delta) => writeFirestoreRoom(tx, id => id, room, 'me', base, Y.encodeStateAsUpdate(doc), 0, delta);
+    await push(0);
+    replica.accept(await readFirestoreRoom(room, await get(room), get));
+    const before = Y.encodeStateVector(doc);
+    doc.getArray('all_projects').push([{ id: 'two' }]);
+    const delta = uint8ArrayToBase64(Y.encodeStateAsUpdate(doc, before));
+    await push(1, delta);
+    replica.accept(await readFirestoreRoom(room, await get(room), assert.fail, 1));
+    assert.equal(replica.local.getArray('all_projects').length, 2);
+    for (const known of [null, 0]) assert.ok((await readFirestoreRoom(room, await get(room), get, known)).state);
+});
+
+test('仅 Firestore 请求禁用环境 Cookie，保留令牌并兼容 XHR 复用', async () => {
+    const { installFirestoreRequests } = await import('../src/lib/firestoreRequests.js');
+    class Xhr { open() {} send() { return this.withCredentials; } }
+    const scope = { fetch: (input, init) => new Request(input, init), XMLHttpRequest: Xhr };
+    installFirestoreRequests(scope);
+    installFirestoreRequests(scope);
+    const url = 'https://firestore.googleapis.com/v1/test';
+    const req = new Request(url, { credentials: 'include', headers: { Authorization: 'Bearer test' } });
+    assert.equal(scope.fetch(req).credentials, 'omit');
+    assert.equal(scope.fetch(req).headers.get('Authorization'), 'Bearer test');
+    assert.equal(scope.fetch('https://other.invalid/', { credentials: 'include' }).credentials, 'include');
+    const xhr = new Xhr();
+    xhr.open('GET', url);
+    xhr.withCredentials = true;
+    assert.equal(xhr.send(), false);
+    xhr.open('GET', 'https://other.invalid/');
+    xhr.withCredentials = true;
+    assert.equal(xhr.send(), true);
+});

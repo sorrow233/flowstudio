@@ -1,3 +1,4 @@
+import { readBackup } from './backupReader.js';
 import * as Y from 'yjs';
 import { doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase.js';
@@ -25,25 +26,19 @@ export function createCloudTransport(uid, room) {
                 throw error;
             }
             // Independent read-only fallback for devices on which the SDK reports offline.
-            const url = '/api/sync?docId=' + encodeURIComponent(room) + (known == null ? '' : '&known=' + known);
-            try {
-                return await send(url);
-            } catch (fallback) {
-                if ([401, 403].includes(fallback.status)) return send(url, true);
-                throw fallback.stage ? fallback : syncFailure('读取云端快照及备用通道', fallback);
-            }
+            return readBackup(room, known, send);
         }
     }
 
     return {
         pull,
-        async push(base, _delta, local) {
+        async push(base, delta, local) {
             // Capture exactly the edits being acknowledged before the first await.
             const bytes = Y.encodeStateAsUpdate(local);
             try {
                 return await runTransaction(db, transaction => {
                     if (auth.currentUser?.uid !== uid) throw new Error('账号已切换');
-                    return writeFirestoreRoom(transaction, ref, room, uid, base, bytes, serverTimestamp());
+                    return writeFirestoreRoom(transaction, ref, room, uid, base, bytes, serverTimestamp(), delta);
                 });
             } catch (error) {
                 throw syncFailure('写入 Firestore', error);
@@ -60,8 +55,11 @@ export function createCloudTransport(uid, room) {
                 watching = true;
                 const data = snapshot.exists() ? snapshot.data() : { version: 0, state: null };
                 latest = data.stateChunkCount > 0 ? snapshot : null;
-                // Always load the actual chunks from the version published by the writer.
-                onData(latest ? { version: data.version } : data);
+                // The replica requires a full read on first load or a gap in versions.
+                onData(latest ? {
+                    version: data.version,
+                    delta: data.deltaVersion === data.version ? data.delta : undefined,
+                } : data);
             }, () => {
                 watching = false;
                 latest = null;

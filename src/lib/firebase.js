@@ -1,3 +1,4 @@
+import { installFirestoreRequests } from './firestoreRequests.js';
 import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -20,6 +21,7 @@ export const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
 });
 
+if (typeof window !== 'undefined') installFirestoreRequests(window);
 export const db = getFirestore(app);
 
 const scheduleAnalyticsInit = () => {

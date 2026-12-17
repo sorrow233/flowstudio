@@ -13,6 +13,9 @@ export async function readFirestoreRoom(room, snapshot, read, known = null) {
     const version = data.version ?? 0;
     if (!Number.isSafeInteger(version) || version < 0) throw new Error('版本无效');
     if (known === version) return { version, unchanged: true };
+    if (known != null && version === known + 1 && data.delta && data.deltaVersion === version) {
+        return { version, delta: data.delta };
+    }
     const { encoding, chunkCount } = normalizeStateMeta(data);
     if (encoding !== STATE_ENCODING_CHUNKED) {
         if (!data.state) throw new Error('云端快照为空');
@@ -20,7 +23,7 @@ export async function readFirestoreRoom(room, snapshot, read, known = null) {
     }
     if (!chunkCount || chunkCount > 64) throw conflict();
     const parts = await Promise.all(Array.from({ length: chunkCount }, async (_, index) => {
-        const chunk = await read(getStateChunkDocId(room, index));
+        const chunk = await read(getStateChunkDocId(room, index), index);
         const part = chunk.data();
         if (chunk.metadata?.fromCache || chunk.metadata?.hasPendingWrites ||
             !part?.value || part.version !== version || part.index !== index) throw conflict();
@@ -29,7 +32,7 @@ export async function readFirestoreRoom(room, snapshot, read, known = null) {
     return { version, state: parts.join('') };
 }
 
-export async function writeFirestoreRoom(transaction, ref, room, userId, base, bytes, timestamp) {
+export async function writeFirestoreRoom(transaction, ref, room, userId, base, bytes, timestamp, delta = null) {
     const parent = ref(room);
     const snapshot = await transaction.get(parent);
     const data = snapshot.data() || {};
@@ -42,6 +45,7 @@ export async function writeFirestoreRoom(transaction, ref, room, userId, base, b
     const count = chunks.length > 1 ? chunks.length : 0;
     transaction.set(parent, {
         ...(count ? {} : { state }),
+        ...(count && delta && delta.length <= 96000 ? { delta, deltaVersion: version } : {}),
         stateEncoding: count ? STATE_ENCODING_CHUNKED : STATE_ENCODING_INLINE,
         stateChunkCount: count, version, updatedAt: timestamp, userId,
     });

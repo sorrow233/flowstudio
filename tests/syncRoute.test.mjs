@@ -57,3 +57,40 @@ test('同源接口校验写入前提，支持分片、增量、版本查询，�
     assert.equal((await send()).status, 409);
     assert.equal(writes, 2);
 });
+
+test('备用通道按文档透传，不在边缘解码，校验索引和版本，拒绝越界', async t => {
+    const { readBackup } = await import('../src/features/sync/backupReader.js');
+    const room = 'flowstudio_v1';
+    let mismatch = false;
+    const reads = [];
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        assert.equal(options.headers.Authorization, bearer);
+        const id = new URL(url).pathname.split('/').pop();
+        reads.push(id);
+        const index = Number(id.slice(-4));
+        const fields = id === room ? {
+            version: { integerValue: '7' }, stateEncoding: { stringValue: 'chunked-base64' },
+            stateChunkCount: { integerValue: '2' }
+        } : {
+            version: { integerValue: mismatch ? '8' : '7' }, index: { integerValue: String(index) },
+            value: { stringValue: index ? 'second' : 'first' },
+        };
+        const result = Response.json({ fields });
+        result.json = () => { throw new Error('不应在边缘解析'); };
+        return result;
+    });
+    const request = async url => {
+        const response = await send(null, new URL(url, 'https://example.invalid').search);
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('cache-control'), /no-store/);
+        return response.json();
+    };
+    assert.equal((await send(null, '?part=64')).status, 400);
+    assert.equal((await send(null, '?part=../other')).status, 400);
+    assert.equal((await send(null, '?part=head', '')).status, 401);
+    assert.deepEqual(await readBackup(room, null, request), { version: 7, state: 'firstsecond' });
+    assert.deepEqual(reads, [room, '__chunk__flowstudio_v1__0000', '__chunk__flowstudio_v1__0001']);
+    mismatch = true;
+    await assert.rejects(readBackup(room, null, request), { status: 409 });
+    assert.deepEqual(await readBackup(room, 7, request), { version: 7, unchanged: true });
+});

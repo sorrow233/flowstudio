@@ -1,58 +1,44 @@
-export const THEME_MODES = ['system', 'light', 'dark'];
-export const THEME_MODE_STORAGE_KEY = 'ember_theme_mode';
-export const LEGACY_THEME_KEYS = ['theme', 'theme-override', 'theme-manual-until'];
-export const THEME_META_COLORS = {
-    light: '#fdf2f8',
-    dark: '#030712',
-};
+export const MANUAL_THEME_LOCK_MS = 5 * 60 * 60 * 1000;
 
-export const normalizeThemeMode = (value) => (
-    value === 'system' || value === 'light' || value === 'dark' ? value : null
-);
+export function activeThemeLock(preferences, now = Date.now()) {
+    const { theme, themeOverride, themeManualUntil } = preferences;
+    const until = Number(themeManualUntil);
+    if (themeOverride !== true || !Number.isFinite(until) || until <= now ||
+        (theme !== 'light' && theme !== 'dark')) return null;
+    return { theme, until };
+}
 
-export const normalizeResolvedTheme = (value) => (
-    value === 'light' || value === 'dark' ? value : null
-);
-
-export const resolveTheme = (mode, systemTheme = 'light') => {
-    const normalizedMode = normalizeThemeMode(mode);
-    if (normalizedMode === 'light' || normalizedMode === 'dark') {
-        return normalizedMode;
+export function readLocalLock() {
+    try {
+        return activeThemeLock({
+            theme: localStorage.getItem('theme'),
+            themeOverride: localStorage.getItem('theme-override') === 'true',
+            themeManualUntil: localStorage.getItem('theme-manual-until'),
+        });
+    } catch {
+        return null;
     }
-    return normalizeResolvedTheme(systemTheme) || 'light';
-};
+}
 
-export const readStoredThemeMode = (storage, now = Date.now()) => {
-    if (!storage || typeof storage.getItem !== 'function') {
-        return 'system';
-    }
+export function saveTheme(theme, until) {
+    try {
+        localStorage.setItem('theme', theme);
+        if (until) {
+            localStorage.setItem('theme-override', 'true');
+            localStorage.setItem('theme-manual-until', String(until));
+        } else {
+            localStorage.removeItem('theme-override');
+            localStorage.removeItem('theme-manual-until');
+        }
+    } catch { /* Safari may deny storage. The current page still works. */ }
+}
 
-    const storedMode = normalizeThemeMode(storage.getItem(THEME_MODE_STORAGE_KEY));
-    if (storedMode) {
-        return storedMode;
-    }
-
-    const hasLegacyOverride = storage.getItem('theme-override') === 'true';
-    const legacyManualUntil = Number(storage.getItem('theme-manual-until'));
-    const legacyTheme = normalizeResolvedTheme(storage.getItem('theme'));
-
-    if (hasLegacyOverride && Number.isFinite(legacyManualUntil) && legacyManualUntil > now && legacyTheme) {
-        return legacyTheme;
-    }
-
-    return 'system';
-};
-
-export const resolveSyncedThemeMode = (preferences) => (
-    normalizeThemeMode(preferences?.themeMode)
-);
-
-export const getNextThemeMode = (currentMode, systemTheme = 'light') => {
-    const sys = normalizeResolvedTheme(systemTheme) || 'light';
-    const opposite = sys === 'dark' ? 'light' : 'dark';
-    const normalizedCurrent = normalizeThemeMode(currentMode) || 'system';
-
-    if (normalizedCurrent === 'system') return opposite;
-    if (normalizedCurrent === opposite) return sys;
-    return 'system';
-};
+// Keep the original three preferences in one transaction. Only explicit changes write.
+export function writeTheme(doc, theme, until) {
+    const map = doc.getMap('user_preferences');
+    doc.transact(() => {
+        for (const [key, value] of Object.entries({ theme, themeOverride: !!until, themeManualUntil: until })) {
+            if (map.get(key) !== value) map.set(key, value);
+        }
+    });
+}
