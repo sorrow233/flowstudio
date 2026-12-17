@@ -110,7 +110,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                     ? '云端同步受阻'
                     : status === 'offline'
                         ? '暂未连上云端（改动已存本机）'
-                        : '正在连接云端…';
+                        : status === 'partial' ? '部分历史变更待补齐' : '正在连接云端…';
         const formattedTime = lastSyncedAt
             ? new Date(lastSyncedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
             : '';

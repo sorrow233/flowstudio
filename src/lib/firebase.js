@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence } from "firebase/auth";
-import { getFirestore, initializeFirestore } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
     apiKey: "AIzaSyA20FrNmdIPE2Sb9r97s7cj2w6MLYgcB_M",
@@ -15,23 +15,12 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Services (auto-detect long-polling prevents silent WebChannel stalls behind VPNs/proxies/Safari)
 // Avoid blocking Safari startup on the third-party Google popup iframe.
 export const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
 });
 
-function createFirestoreClient(firebaseApp) {
-    try {
-        return initializeFirestore(firebaseApp, {
-            experimentalAutoDetectLongPolling: true,
-        });
-    } catch {
-        return getFirestore(firebaseApp);
-    }
-}
-
-export const db = createFirestoreClient(app);
+export const db = getFirestore(app);
 
 const scheduleAnalyticsInit = () => {
     if (typeof window === 'undefined') return;

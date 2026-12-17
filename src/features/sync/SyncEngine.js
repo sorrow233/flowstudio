@@ -1,4 +1,6 @@
 import * as Y from 'yjs';
+import { describeSyncFailure, syncFailure } from './syncErrors.js';
+import { pendingParts, compatiblePending } from './roomIntegrity.js';
 import { RoomReplica } from './roomReplica.js';
 import { openLocalRoom, safeLegacyUpdate, sharesHistory } from './localRooms.js';
 import { getRetryDelayMs, shouldIgnoreUpdateOrigin, withTimeout } from './syncLogic.js';
@@ -100,7 +102,13 @@ export class SyncEngine {
 
     accept(data) {
         if (this.stopped) return;
-        if (!this.replica.accept(data)) {
+        let accepted;
+        try {
+            accepted = this.replica.accept(data);
+        } catch (error) {
+            throw error.stage ? error : syncFailure('合并云端数据', error);
+        }
+        if (!accepted) {
             if (data.version < this.replica.version) this.poll();
             return;
         }
@@ -136,7 +144,7 @@ export class SyncEngine {
         }, delay);
     }
 
-    immediateSync() { this.schedule(25); }
+    immediateSync() { this.schedule(16); }
 
     async sync({ pull = false, full = false } = {}) {
         if (!this.cloud || !online() || this.stopped) return false;
@@ -170,9 +178,12 @@ export class SyncEngine {
             if (this.stopped || !this.loaded || this.storageError || !replica.confirmed) return false;
             if (this.target > replica.version) throw new Error('正在重新获取最新版本');
             if (this.dirty) {
+                if (!compatiblePending(pendingParts(replica.confirmed), this.doc)) {
+                    throw syncFailure('等待本机历史记录补齐，暂停上传以保护云端数据', new Error());
+                }
                 const base = replica.version;
                 const delta = replica.pendingUpdate();
-                const { version } = await this.cloud.push(base, delta);
+                const { version } = await this.cloud.push(base, delta, this.doc);
                 if (this.stopped) return false;
                 if (version !== base + 1) throw new Error('云端确认版本不匹配');
                 // Only acknowledge the bytes sent. Edits made while awaiting the commit stay dirty.
@@ -185,8 +196,7 @@ export class SyncEngine {
             this.needPull = true;
             this.retries++;
             if (error.status === 409) this.needFull = true;
-            this.lastError = error.status === 409 ? '其他设备刚刚更新，正在合并' :
-                '暂时无法核对云端数据，正在重试。' + (error.status ? ' (' + error.status + ')' : '');
+            this.lastError = describeSyncFailure(error);
             clearTimeout(this.pollTimer);
             clearTimeout(this.timer);
             this.timer = null;
@@ -200,7 +210,7 @@ export class SyncEngine {
         if (this.running) await this.running;
         const ok = await this.sync({ full: true });
         if (ok && this.status === 'synced') return { ok: true };
-        return { ok: false, error: this.lastError || '尚未完成云端核对' };
+        return { ok: false, error: this.snapshot().lastError || '尚未完成云端核对' };
     }
 
     async flushBeforeLogout(timeout = 4000) {
@@ -215,14 +225,15 @@ export class SyncEngine {
         if (!this.cloud || !online()) return 'offline';
         if (this.lastError) return 'error';
         if (this.needsConfirmation || this.dirty || !this.loaded || !this.replica.confirmed || this.target > this.replica.version) return 'syncing';
-        return 'synced';
+        return this.replica.incomplete ? 'partial' : 'synced';
     }
 
     snapshot() {
         return {
             status: this.status, pendingCount: this.dirty ? 1 : 0,
             isReady: Boolean(this.loaded && (!this.cloud || this.replica.confirmed)),
-            lastSyncedAt: this.lastSyncedAt, lastError: this.storageError || this.lastError,
+            lastSyncedAt: this.lastSyncedAt, lastError: this.storageError || this.lastError ||
+                (this.replica.incomplete ? '已显示可读取的项目。仍有历史变更缺少前序数据，已保留，等待其他设备补齐。' : null),
             cloudVersion: this.replica.version, legacyBackup: this.legacyBackup,
             cloudCount: this.replica.confirmed?.getArray('all_projects').length,
         };

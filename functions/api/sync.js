@@ -9,7 +9,7 @@ const reply = (body, status = 200) => Response.json(body, {
 
 // Firestore validates the caller's own ID token and applies the existing per-user rules.
 // Use REST independently of the browser's Firestore watch stream.
-export async function onRequest({ request }) {
+export async function onRequest({ request, waitUntil }) {
     if (!['GET', 'POST'].includes(request.method)) return reply({}, 405);
     if (!/^Bearer /i.test(request.headers.get('Authorization') || '')) return reply({}, 401);
     try {
@@ -30,7 +30,22 @@ export async function onRequest({ request }) {
         if (!read && input?.base !== version) return reply({ version }, 409);
         const state = stateDoc ? await loadBase64State({ ...scope, stateDoc, verifyVersion: true }) : null;
         if (stateDoc && !state) return reply({}, 502);
-        if (read) return reply({ version, state });
+        if (read) {
+            // Classify full fallback reads only. Never log auth, IDs or user content.
+            if (state && known === null && waitUntil) {
+                waitUntil(Promise.resolve().then(() => {
+                    try {
+                        const copy = new Y.Doc();
+                        Y.applyUpdate(copy, base64ToUint8Array(state));
+                        if (copy.store.pendingDs || copy.store.pendingStructs) console.warn('sync:legacy-pending');
+                        else console.info('sync:legacy-decodable');
+                    } catch {
+                        console.warn('sync:legacy-invalid');
+                    }
+                }));
+            }
+            return reply({ version, state });
+        }
         if (!input.update || typeof input.update !== 'string' || input.update.length > 10000000) return reply({}, 400);
 
         // Rebuild from the authoritative state. A client never replaces a room with its cache.

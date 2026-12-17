@@ -48,6 +48,12 @@ const SyncStatus = ({ status, pendingCount = 0, themeColor }) => {
                     color: 'text-gray-500 bg-gray-100/50',
                     tooltip: 'Changes saved to device. Will sync when online.'
                 };
+            case 'partial':
+                return {
+                    icon: <AlertCircle size={14} />,
+                    text: '部分同步',
+                    color: 'text-amber-600 bg-amber-50/70'
+                };
             case 'error':
                 return {
                     icon: <AlertCircle size={14} className="text-rose-500" />,
