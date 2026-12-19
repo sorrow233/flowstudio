@@ -1678,11 +1678,11 @@ const InspirationModule = () => {
                                 ? 'bg-blue-500/16 border-blue-300 text-blue-500 shadow-sm'
                                 : 'bg-white/60 dark:bg-gray-800/40 border-gray-100/70 dark:border-gray-800/60 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
                                 }`}
-                            title={isSelectionMode ? "退出多选" : "开启多选"}
+                            title={isSelectionMode ? t('inspiration.exitMultiSelectTitle', '退出多选') : t('inspiration.enterMultiSelectTitle', '开启多选')}
                         >
                             {isSelectionMode ? <X size={18} /> : <ListChecks size={18} />}
                             <span className="hidden text-xs font-medium whitespace-nowrap md:inline">
-                                {isSelectionMode ? '退出' : '多选'}
+                                {isSelectionMode ? t('inspiration.exitMultiSelect', '退出') : t('inspiration.multiSelect', '多选')}
                             </span>
                         </button>
 
@@ -1699,14 +1699,14 @@ const InspirationModule = () => {
                             showTodoAiHint && (
                                 <div className="hidden md:flex items-center gap-1.5 text-[11px] text-blue-400 dark:text-blue-500 px-2">
                                     <Sparkles size={12} />
-                                    <span>双击蓝点可打开 AI 批量导入</span>
+                                    <span>{t('inspiration.todoAiHint', '双击蓝点可打开 AI 批量导入')}</span>
                                 </div>
                             )
                         ) : (
                             showCategoryCopyHint && (
                             <div className="hidden md:flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500 px-1">
                                 <Copy size={12} />
-                                <span>双击分类圆点可复制当前分类快照</span>
+                                <span>{t('inspiration.categoryCopyHint', '双击分类圆点可复制当前分类快照')}</span>
                             </div>
                             )
                         )}

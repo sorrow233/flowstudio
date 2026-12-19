@@ -104,6 +104,12 @@ export default {
         timelineMonthSuffix: '月',
         timelineWeekLabels: ['第一周', '第二周', '第三周', '第四周', '第五周', '第六周'],
         timelineNoResults: '这个时期没有符合当前筛选条件的内容',
+        multiSelect: '多选',
+        exitMultiSelect: '退出',
+        enterMultiSelectTitle: '开启多选',
+        exitMultiSelectTitle: '退出多选',
+        todoAiHint: '双击蓝点可打开 AI 批量导入',
+        categoryCopyHint: '双击分类圆点可复制当前分类快照',
     },
 
     blueprint: {
