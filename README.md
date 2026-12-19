@@ -1,52 +1,47 @@
-<p align="center">
-  <img src="./public/apple-touch-icon.png" width="88" alt="Flow Studio Logo"/>
-</p>
-
 # Flow Studio
 
-<p align="center">
-  <strong>From Inspiration to Realization.</strong>
-</p>
+オフライン優先・クラウド同期対応の軽量ワークスペース（Webアプリ / PWA）です。  
+思考やタスクの記録、再利用可能なテンプレート管理、継続状況の集計をひとつの画面に統合しています。
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-18-blue?style=flat-square" alt="React">
-  <img src="https://img.shields.io/badge/Yjs-Sync-green?style=flat-square" alt="Yjs">
-  <img src="https://img.shields.io/badge/Design-Glassmorphism-purple?style=flat-square" alt="Design">
-</p>
+- **Live Demo (日本語・ログイン不要)**: [https://flowstudio.catzz.work/ja](https://flowstudio.catzz.work/ja)
+- **Portfolio**: [https://hukang.catzz.work/](https://hukang.catzz.work/)
 
 ---
 
-### Overview
+## Screenshots
 
-Flow Studio 是一款追求**极致视觉**与**顺滑体验**的创作工作台。
-集成灵感捕捉、蓝图管理与数据洞察，让想法记录和复盘保持轻盈。
+### インスピレーション（メモ・タスク・振り返り）
+![Flow Studio 日本語版インスピレーション画面](docs/images/ja-workspace.png)
 
----
-
-### Gallery
-
-**01 Inspiration / 灵感**
-![Inspiration](docs/images/灵感.png)
-
-**02 Blueprint / 蓝图**
-![Lifecycle](docs/images/蓝图.png)
-
-**03 Data / 洞察**
-![Data](docs/images/数据.png)
+### データセンター（文字数・完了率・AI活用バランス）
+![Flow Studio 日本語版データセンター画面](docs/images/ja-data.png)
 
 ---
 
-### Features
+## Overview
 
-- **Inspiration**: 卡片式灵感管理，支持图片联动与拖拽分类。
-- **Blueprint**: 管理常用命令和链接，按阶段组织并支持快速复制。
-- **Data Center**: 可视化热力图与趋势分析，回顾创作习惯。
-- **Cloud Sync**: 基于 Yjs + Firebase 的多端实时同步，支持离线优先。
+- **インスピレーション（Inspiration）**: 思いついたメモやタスクを素早く記録し、カテゴリ別に整理・検索できます。
+- **ブループリント（Blueprint）**: 調査・開発・執筆で繰り返し使う手順やテンプレートを段階別に管理し、ワンクリックでコピーできます。
+- **データセンター（Data Center）**: 文字数やタスク完了率、AI活用比率をブラウザ内で自動集計・可視化します。
+- **オフライン優先設計**: IndexedDB と Yjs（CRDT）でローカルに保存し、必要に応じて Firebase で複数端末間を同期できます。
 
 ---
 
-### Architecture
+## English Summary
 
-- **Frontend**: React, Vite, TailwindCSS
-- **State**: Yjs (CRDTs), IndexedDB, Zustand
-- **Backend**: Cloudflare Functions, Firebase
+Flow Studio is a local-first workspace web app built with React, Vite, Yjs (CRDT), IndexedDB, and optional Firebase cloud sync. It is hosted on Cloudflare Pages as a lightweight PWA and can be tried directly in Japanese without signing in.
+
+## Tech Stack
+
+- **Frontend**: React 18, Vite, Tailwind CSS, Framer Motion
+- **Local-first & Sync**: Yjs (CRDT), IndexedDB (`y-indexeddb`), Firebase (optional cloud sync)
+- **Hosting**: Cloudflare Pages / Functions
+
+## Local Setup
+
+```bash
+npm install
+npm run dev
+npm test
+npm run build
+```
