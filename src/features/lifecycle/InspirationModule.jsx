@@ -106,6 +106,7 @@ const InspirationModule = () => {
     const routeCategoryId = decodeRoutePart(routeCategoryParam);
     const { user } = useAuth();
     const { isIOS } = useIOSStandalone();
+    const { t } = useTranslation();
     // Sync - 使用 immediateSync 实现即时同步
     const { doc, immediateSync, status } = useSync();
     const isReady = status === 'synced';
@@ -161,7 +162,6 @@ const InspirationModule = () => {
 
     const [isCategoryManagerOpen, setCategoryManagerOpen] = useState(false);
 
-    const { t } = useTranslation();
     const {
         projects: allProjects,
         addProject: addProjectBase,
