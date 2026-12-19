@@ -9,6 +9,7 @@ import {
     getCategoryColorFields,
     getSuggestedCategoryColorPreset,
 } from '../../domain/inspirationCategoryDefinitions';
+import { useTranslation } from '../../../i18n';
 
 const CategoryManager = ({
     isOpen,
@@ -20,6 +21,7 @@ const CategoryManager = ({
     onReorder,
     onOpenAiCategoryTransfer,
 }) => {
+    const { t } = useTranslation();
     const [orderedCategories, setOrderedCategories] = useState(categories);
     const orderedCategoriesRef = useRef(categories);
     const [isAdding, setIsAdding] = useState(false);
@@ -106,20 +108,20 @@ const CategoryManager = ({
                     >
                         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                             <div>
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">管理分类</h3>
-                                <p className="mt-1 text-xs text-gray-400">拖动调整顺序，点铅笔修改名称与颜色</p>
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('categoryManager.title', 'Categories')}</h3>
+                                <p className="mt-1 text-xs text-gray-400">{t('categoryManager.subtitle', 'Drag to reorder, edit name and color')}</p>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={handleOpenAiCategoryTransfer}
                                     className="inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-500 transition-colors hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-300 dark:hover:bg-sky-900/35"
-                                    title="按分类导出并导入 AI 分类结果"
+                                    title={t('categoryManager.aiClassifyTooltip', 'AI Classify')}
                                 >
                                     <Sparkles size={12} />
-                                    AI一键分类
+                                    {t('categoryManager.aiClassify', 'AI Classify')}
                                 </button>
-                                <button type="button" onClick={onClose} className="rounded-full p-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800" title="关闭">
+                                <button type="button" onClick={onClose} className="rounded-full p-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800" title={t('common.close', 'Close')}>
                                     <X size={20} className="text-gray-500" />
                                 </button>
                             </div>
@@ -159,7 +161,7 @@ const CategoryManager = ({
                                         <input
                                             autoFocus
                                             maxLength={24}
-                                            placeholder="分类名称…"
+                                            placeholder={t('categoryManager.newCategoryPlaceholder', 'Category name...')}
                                             value={newLabel}
                                             onChange={(event) => setNewLabel(event.target.value)}
                                             onKeyDown={(event) => {
@@ -168,14 +170,14 @@ const CategoryManager = ({
                                             }}
                                             className="min-w-0 flex-1 rounded-xl border border-sky-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition-shadow focus:ring-2 focus:ring-sky-100 dark:border-sky-800 dark:bg-gray-900 dark:text-gray-200 dark:focus:ring-sky-900/40"
                                         />
-                                        <button type="button" onClick={handleAdd} className="rounded-lg p-2 text-sky-500 transition-colors hover:bg-sky-100 dark:hover:bg-sky-900/30" title="添加">
+                                        <button type="button" onClick={handleAdd} className="rounded-lg p-2 text-sky-500 transition-colors hover:bg-sky-100 dark:hover:bg-sky-900/30" title={t('common.add', 'Add')}>
                                             <Check size={16} />
                                         </button>
-                                        <button type="button" onClick={cancelAdd} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title="取消">
+                                        <button type="button" onClick={cancelAdd} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title={t('common.cancel', 'Cancel')}>
                                             <X size={16} />
                                         </button>
                                     </div>
-                                    <CategoryColorPicker value={newColor} onChange={setNewColor} label="新分类颜色" />
+                                    <CategoryColorPicker value={newColor} onChange={setNewColor} label={t('categoryManager.newCategoryColor', 'Color')} />
                                 </div>
                             ) : categories.length < MAX_INSPIRATION_CATEGORIES ? (
                                 <button
@@ -184,11 +186,11 @@ const CategoryManager = ({
                                     className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 py-3 text-sm font-medium text-gray-500 transition-all hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-500 dark:border-gray-700 dark:hover:border-sky-800 dark:hover:bg-sky-900/10"
                                 >
                                     <Plus size={16} />
-                                    添加分类
+                                    {t('categoryManager.addCategory', 'Add category')}
                                 </button>
                             ) : (
                                 <div className="mt-3 w-full py-3 text-center text-xs text-gray-400">
-                                    已达到最大分类数量（{MAX_INSPIRATION_CATEGORIES}）
+                                    {t('categoryManager.maxReached', 'Max reached ({max})').replace('{max}', String(MAX_INSPIRATION_CATEGORIES))}
                                 </div>
                             )}
                         </div>

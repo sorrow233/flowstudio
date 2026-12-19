@@ -4,11 +4,13 @@ import { X, Keyboard } from 'lucide-react';
 import { useAppShortcut } from './useAppShortcut';
 import { getKeymapByScope, SCOPE_LABELS } from './keymap.config';
 import ShortcutKbd from './ShortcutKbd';
+import { useTranslation } from '../i18n';
 
 /**
  * ShortcutHelpModal - Shift + ? 触发的快捷键帮助面板
  */
 const ShortcutHelpModal = () => {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
 
     // 监听 Shift + ? 打开帮助面板
@@ -49,10 +51,10 @@ const ShortcutHelpModal = () => {
                                     </div>
                                     <div>
                                         <h2 className="text-lg font-semibold text-gray-900">
-                                            快捷键
+                                            {t('shortcuts.title', 'Shortcuts')}
                                         </h2>
                                         <p className="text-xs text-gray-500">
-                                            Keyboard Shortcuts
+                                            {t('shortcuts.subtitle', 'Keyboard Shortcuts')}
                                         </p>
                                     </div>
                                 </div>
@@ -70,7 +72,7 @@ const ShortcutHelpModal = () => {
                                     <div key={scope}>
                                         {/* Scope Header */}
                                         <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                                            {SCOPE_LABELS[scope]?.label || scope}
+                                            {t(`shortcuts.scopes.${scope}`, SCOPE_LABELS[scope]?.label || scope)}
                                         </h3>
 
                                         {/* Shortcuts List */}
@@ -82,7 +84,7 @@ const ShortcutHelpModal = () => {
                                                 >
                                                     <div>
                                                         <span className="text-sm text-gray-700">
-                                                            {label}
+                                                            {t(`shortcuts.labels.${actionId}`, labelEn || label)}
                                                         </span>
                                                         <span className="text-xs text-gray-400 ml-2">
                                                             {labelEn}
@@ -93,7 +95,7 @@ const ShortcutHelpModal = () => {
                                                             <React.Fragment key={combo}>
                                                                 {idx > 0 && (
                                                                     <span className="text-xs text-gray-300">
-                                                                        or
+                                                                        {t('shortcuts.or', 'or')}
                                                                     </span>
                                                                 )}
                                                                 <ShortcutKbd shortcut={combo} size="md" />
@@ -110,7 +112,7 @@ const ShortcutHelpModal = () => {
                             {/* Footer */}
                             <div className="px-6 py-3 bg-gray-50 border-t border-gray-100">
                                 <p className="text-xs text-gray-400 text-center">
-                                    按 <ShortcutKbd shortcut="escape" /> 关闭
+                                    {t('shortcuts.closeHintPrefix', 'Press Esc to close')}
                                 </p>
                             </div>
                         </div>

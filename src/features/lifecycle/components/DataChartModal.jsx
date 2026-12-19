@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, TrendingUp, Sparkles } from 'lucide-react';
+import { X, TrendingUp, Sparkles } from 'lucide-react';
+import { useTranslation } from '../../i18n';
 
 const DataChartModal = ({ isOpen, onClose, data }) => {
+    const { t } = useTranslation();
     const [view, setView] = useState('daily'); // daily, weekly, monthly
     const [showInspiration, setShowInspiration] = useState(false);
 
@@ -114,22 +116,22 @@ const DataChartModal = ({ isOpen, onClose, data }) => {
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-4">
-                                        <h3 className="text-2xl font-light text-gray-900 dark:text-white tracking-tight">创作心律</h3>
+                                        <h3 className="text-2xl font-light text-gray-900 dark:text-white tracking-tight">{t('dataChart.title', 'Rhythm')}</h3>
                                         <div className="hidden md:flex items-center gap-3">
                                             <div className="flex items-center gap-2 px-2 py-1 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
                                                 <div className="w-2 h-2 bg-indigo-500 rounded-full" />
-                                                <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Word Flow</span>
+                                                <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">{t('dataChart.wordFlow', 'Word Flow')}</span>
                                             </div>
                                             <button
                                                 onClick={() => setShowInspiration(!showInspiration)}
                                                 className={`flex items-center gap-2 px-2 py-1 rounded-lg transition-all duration-300 ${showInspiration ? 'bg-pink-50 dark:bg-pink-900/20 border border-pink-100 dark:border-pink-800/30' : 'opacity-40 hover:opacity-100'}`}
                                             >
                                                 <div className="w-2 h-2 bg-pink-500 rounded-full" />
-                                                <span className={`text-[10px] font-medium uppercase tracking-wider ${showInspiration ? 'text-pink-600 dark:text-pink-400' : 'text-gray-500'}`}>Insights</span>
+                                                <span className={`text-[10px] font-medium uppercase tracking-wider ${showInspiration ? 'text-pink-600 dark:text-pink-400' : 'text-gray-500'}`}>{t('dataChart.insights', 'Insights')}</span>
                                             </button>
                                         </div>
                                     </div>
-                                    <p className="text-xs text-gray-400 dark:text-gray-500 font-light mt-1.5 uppercase tracking-widest italic opacity-60">Visualizing your creative engine</p>
+                                    <p className="text-xs text-gray-400 dark:text-gray-500 font-light mt-1.5 uppercase tracking-widest italic opacity-60">{t('dataChart.subtitle', 'Visualizing your creative engine')}</p>
                                 </div>
                             </div>
 
@@ -147,7 +149,7 @@ const DataChartModal = ({ isOpen, onClose, data }) => {
                                                     : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}
                                             `}
                                         >
-                                            {v === 'daily' ? '日' : v === 'weekly' ? '周' : '月'}
+                                            {v === 'daily' ? t('dataChart.daily', 'D') : v === 'weekly' ? t('dataChart.weekly', 'W') : t('dataChart.monthly', 'M')}
                                         </button>
                                     ))}
                                 </div>
@@ -166,7 +168,7 @@ const DataChartModal = ({ isOpen, onClose, data }) => {
                             {!hasData ? (
                                 <div className="flex flex-col items-center gap-4 text-gray-300 dark:text-gray-700 select-none">
                                     <TrendingUp size={48} strokeWidth={1} className="opacity-20 animate-pulse" />
-                                    <p className="text-sm font-light uppercase tracking-[0.2em]">Silence is the canvas of future noise</p>
+                                    <p className="text-sm font-light uppercase tracking-[0.2em]">{t('dataChart.empty', 'No data yet')}</p>
                                 </div>
                             ) : (
                                 <div className="relative h-full w-full">
@@ -329,10 +331,10 @@ const DataChartModal = ({ isOpen, onClose, data }) => {
                         <div className="mt-12 flex items-center justify-between text-[11px] text-gray-400 dark:text-gray-500 font-light italic px-6 uppercase tracking-[0.2em] border-t border-gray-100/50 dark:border-gray-800/30 pt-8">
                             <div className="flex items-center gap-3">
                                 <Sparkles size={14} className="text-indigo-300 dark:text-indigo-800" />
-                                <span>Soul Dynamics Engine</span>
+                                <span>{t('dataChart.footerLeft', 'Flow Studio Analytics')}</span>
                             </div>
                             <div className="text-[9px] opacity-30 not-italic hidden md:block">
-                                Locally computed • Privacy first
+                                {t('dataChart.footerRight', 'Locally computed • Privacy first')}
                             </div>
                         </div>
                     </motion.div>

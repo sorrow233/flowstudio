@@ -11,6 +11,7 @@ import {
 } from './inspirationListUtils';
 import { getIdeaSubcategoryValue } from './inspirationSubcategoryUtils';
 import { useProgressiveIdeaRender } from './useProgressiveIdeaRender';
+import { useTranslation } from '../../../i18n';
 
 const InspirationIdeaList = ({
     selectedCategory,
@@ -38,6 +39,7 @@ const InspirationIdeaList = ({
     onToggleSelect,
     onSetSubcategory,
 }) => {
+    const { language } = useTranslation();
     const { recentIdeas, weeklyIdeaGroups } = useMemo(
         () => splitIdeasByRecencyAndWeek(sortedIdeas),
         [sortedIdeas]
@@ -131,7 +133,7 @@ const InspirationIdeaList = ({
                                     className="text-xs font-medium tracking-wide whitespace-nowrap"
                                     style={selectedCategoryDividerTextStyle}
                                 >
-                                    {formatTodoDayLabel(day.date)}
+                                    {formatTodoDayLabel(day.date, new Date(), { language, t })}
                                 </span>
                                 <div
                                     className="h-px flex-1"

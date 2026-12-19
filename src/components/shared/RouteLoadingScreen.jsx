@@ -1,8 +1,10 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useTranslation } from '../../features/i18n';
 
 const RouteLoadingScreen = () => {
     const shouldReduceMotion = useReducedMotion();
+    const { t } = useTranslation();
 
     return (
         <div className="flex min-h-[45vh] w-full items-center justify-center px-6 py-16">
@@ -30,10 +32,10 @@ const RouteLoadingScreen = () => {
                 </div>
 
                 <p className="mt-4 text-center text-[15px] font-medium text-slate-700 dark:text-slate-200">
-                    正在加载页面
+                    {t('loading.pageTitle', 'Loading...')}
                 </p>
                 <p className="mt-1 text-center text-sm text-slate-400 dark:text-slate-500">
-                    同步当前工作台内容
+                    {t('loading.pageSubtitle', 'Preparing your workspace')}
                 </p>
             </div>
         </div>

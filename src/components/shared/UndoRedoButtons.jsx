@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShortcutKbd } from '../../features/shortcuts';
+import { useTranslation } from '../../features/i18n';
 
 const UndoRedoButtons = ({ onUndo, onRedo, canUndo, canRedo, className = '' }) => {
+    const { t } = useTranslation();
     return (
         <div className={`flex items-center gap-0.5 bg-white/50 backdrop-blur-md border border-gray-100 p-1 rounded-xl shadow-sm ${className}`}>
             <ActionButton
                 onClick={onUndo}
                 disabled={!canUndo}
                 icon={RotateCcw}
-                label="撤销"
+                label={t('common.undo', 'Undo')}
                 shortcut="mod+z"
             />
             <div className="w-px h-4 bg-gray-200/50 mx-0.5" />
@@ -18,7 +20,7 @@ const UndoRedoButtons = ({ onUndo, onRedo, canUndo, canRedo, className = '' }) =
                 onClick={onRedo}
                 disabled={!canRedo}
                 icon={RotateCw}
-                label="重做"
+                label={t('common.redo', 'Redo')}
                 shortcut="mod+shift+z"
             />
         </div>

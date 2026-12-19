@@ -1,3 +1,4 @@
+import { installFirestoreRequests } from './firestoreRequests.js';
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -17,6 +18,7 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Services
 export const auth = getAuth(app);
+if (typeof window !== 'undefined') installFirestoreRequests(window);
 export const db = getFirestore(app);
 
 const scheduleAnalyticsInit = () => {

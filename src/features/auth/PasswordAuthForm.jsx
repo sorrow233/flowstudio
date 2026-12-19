@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { useTranslation } from '../i18n';
 
 const PasswordAuthForm = ({
     isLogin,
@@ -11,6 +12,7 @@ const PasswordAuthForm = ({
     loading,
     onToggleMode,
 }) => {
+    const { t } = useTranslation();
     return (
         <>
             <form onSubmit={onSubmit} className="space-y-4">
@@ -49,7 +51,7 @@ const PasswordAuthForm = ({
                     disabled={loading}
                     className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 py-4 font-medium tracking-wide text-white shadow-lg shadow-gray-900/20 transition-all hover:bg-black disabled:opacity-70"
                 >
-                    {loading ? '处理中...' : (isLogin ? '登录' : '创建账户')}
+                    {loading ? t('auth.processing', 'Processing...') : (isLogin ? t('auth.signIn', 'Sign In') : t('auth.registerTitle', 'Create Account'))}
                     {!loading && <ArrowRight size={18} />}
                 </button>
             </form>
@@ -60,7 +62,7 @@ const PasswordAuthForm = ({
                     onClick={onToggleMode}
                     className="text-sm text-gray-500 underline underline-offset-4 hover:text-gray-900"
                 >
-                    {isLogin ? '没有账号？去注册' : '已有账号？去登录'}
+                    {isLogin ? t('auth.noAccount', 'No account? Register') : t('auth.hasAccount', 'Have an account? Sign in')}
                 </button>
             </div>
         </>

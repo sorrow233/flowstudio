@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from './AuthContext';
+import { useTranslation } from '../i18n';
 
 const EmailLinkCompletionModal = () => {
+    const { t } = useTranslation();
     const {
         emailLinkState,
         completeEmailLinkSignIn,
@@ -64,12 +66,12 @@ const EmailLinkCompletionModal = () => {
 
                     <div className="mb-6">
                         <h2 className="text-2xl font-light leading-tight text-gray-900">
-                            {isPromptOpen ? '确认邮箱完成登录' : '免密登录没有完成'}
+                            {isPromptOpen ? t('auth.confirmEmailTitle', 'Confirm email') : t('auth.linkErrorTitle', 'Sign-in incomplete')}
                         </h2>
                         <p className="mt-1 text-sm text-gray-400">
                             {isPromptOpen
-                                ? '为了安全起见，请再输入一次收取登录邮件的邮箱地址。'
-                                : '这次登录链接没有成功完成，你可以重新发送一封新的邮件。'}
+                                ? t('auth.confirmEmailDesc', 'Enter your email address to complete sign-in.')
+                                : t('auth.linkErrorDesc', 'This sign-in link could not be completed.')}
                         </p>
                     </div>
 
@@ -99,7 +101,7 @@ const EmailLinkCompletionModal = () => {
                                 disabled={loading}
                                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-4 font-medium tracking-wide text-white shadow-lg shadow-emerald-600/20 transition-all hover:bg-emerald-700 disabled:opacity-70"
                             >
-                                {loading ? '确认中...' : '完成登录'}
+                                {loading ? t('auth.confirming', 'Confirming...') : t('auth.finishLogin', 'Complete Sign-In')}
                                 {!loading && <ArrowRight size={18} />}
                             </button>
                         </form>
@@ -109,7 +111,7 @@ const EmailLinkCompletionModal = () => {
                             onClick={dismissEmailLinkState}
                             className="w-full rounded-xl bg-gray-900 py-4 font-medium tracking-wide text-white shadow-lg shadow-gray-900/20 transition-all hover:bg-black"
                         >
-                            返回应用
+                            {t('auth.backToApp', 'Back to app')}
                         </button>
                     )}
                 </div>

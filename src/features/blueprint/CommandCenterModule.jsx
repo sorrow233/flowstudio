@@ -163,11 +163,11 @@ const CommandCenterModule = () => {
             // Prevent duplicates based on label (optional, but good for sanity)
             if (newCmd.tags.some(t => t.label.toLowerCase() === newTag.label.trim().toLowerCase())) {
                 openConfirm({
-                    title: 'Tag Exists',
+                    title: t('commands.tagExistsTitle', 'Tag Exists'),
                     message: t('commands.tagExists'),
                     variant: 'info',
-                    confirmText: 'OK',
-                    cancelText: 'Cancel'
+                    confirmText: t('common.ok', 'OK'),
+                    cancelText: t('common.cancel', 'Cancel')
                 });
                 return;
             }

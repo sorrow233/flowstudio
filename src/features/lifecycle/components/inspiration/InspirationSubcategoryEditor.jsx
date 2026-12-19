@@ -8,10 +8,12 @@ import {
     normalizeInspirationSubcategories,
     normalizeInspirationSubcategoryLabel,
 } from './inspirationSubcategoryUtils';
+import { useTranslation } from '../../../i18n';
 
 const INPUT_MAX_LENGTH = INSPIRATION_SUBCATEGORY_LABEL_MAX_LENGTH + 10;
 
 const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
+    const { t } = useTranslation();
     const [isAdding, setIsAdding] = useState(false);
     const [newLabel, setNewLabel] = useState('');
     const [editingId, setEditingId] = useState(null);
@@ -32,15 +34,15 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
 
     const validateLabel = (rawLabel, currentId = null) => {
         const label = normalizeInspirationSubcategoryLabel(rawLabel);
-        if (!label) return { label, error: '请输入子分类名称' };
+        if (!label) return { label, error: t('categoryManager.subcategoryEmptyError', 'Enter a name') };
         if (label.length > INSPIRATION_SUBCATEGORY_LABEL_MAX_LENGTH) {
             return {
                 label,
-                error: `子分类名称最多 ${INSPIRATION_SUBCATEGORY_LABEL_MAX_LENGTH} 个字符`,
+                error: t('categoryManager.subcategoryMaxError', 'Max {max} chars').replace('{max}', String(INSPIRATION_SUBCATEGORY_LABEL_MAX_LENGTH)),
             };
         }
         if (isInspirationSubcategoryDuplicate(subcategories, label, currentId)) {
-            return { label, error: '子分类名称已存在' };
+            return { label, error: t('categoryManager.subcategoryDupError', 'Already exists') };
         }
         return { label, error: '' };
     };
@@ -98,7 +100,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
         <div className="border-t border-gray-100 px-3 pb-3 pt-2 dark:border-gray-800">
             <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold tracking-wide text-gray-400 dark:text-gray-500">
-                    子分类 {subcategories.length}/{MAX_INSPIRATION_SUBCATEGORIES_PER_CATEGORY}
+                    {t('categoryManager.subcategories', 'Subcategories')} {subcategories.length}/{MAX_INSPIRATION_SUBCATEGORIES_PER_CATEGORY}
                 </span>
                 {!isAdding && subcategories.length < MAX_INSPIRATION_SUBCATEGORIES_PER_CATEGORY && (
                     <button
@@ -112,14 +114,14 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                         className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-blue-500 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-blue-300"
                     >
                         <Plus size={12} />
-                        添加子分类
+                        {t('categoryManager.addSubcategory', 'Add subcategory')}
                     </button>
                 )}
             </div>
 
             {subcategories.length === 0 && !isAdding && (
                 <p className="rounded-xl border border-dashed border-gray-200 px-3 py-2 text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
-                    还没有子分类，添加后当前大分类下会出现独立筛选。
+                    {t('categoryManager.noSubcategories', 'No subcategories yet.')}
                 </p>
             )}
 
@@ -146,7 +148,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                     type="button"
                                     onClick={saveEdit}
                                     className="rounded-md p-1 text-emerald-500 transition hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
-                                    title="保存"
+                                    title={t('common.save', 'Save')}
                                 >
                                     <Check size={14} />
                                 </button>
@@ -154,7 +156,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                     type="button"
                                     onClick={() => setEditingId(null)}
                                     className="rounded-md p-1 text-gray-400 transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                    title="取消"
+                                    title={t('common.cancel', 'Cancel')}
                                 >
                                     <X size={14} />
                                 </button>
@@ -167,12 +169,12 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                 </span>
                                 {deleteConfirmId === subcategory.id ? (
                                     <div className="flex items-center gap-1">
-                                        <span className="text-[11px] font-medium text-red-500">删除?</span>
+                                        <span className="text-[11px] font-medium text-red-500">{t('categoryManager.confirmDeleteShort', 'Delete?')}</span>
                                         <button
                                             type="button"
                                             onClick={() => removeSubcategory(subcategory.id)}
                                             className="rounded-md p-1 text-red-500 transition hover:bg-red-50 dark:hover:bg-red-900/20"
-                                            title="确认删除"
+                                            title={t('categoryManager.confirmDelete', 'Confirm delete')}
                                         >
                                             <Check size={13} />
                                         </button>
@@ -180,7 +182,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                             type="button"
                                             onClick={() => setDeleteConfirmId(null)}
                                             className="rounded-md p-1 text-gray-400 transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                            title="取消"
+                                            title={t('common.cancel', 'Cancel')}
                                         >
                                             <X size={13} />
                                         </button>
@@ -191,7 +193,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                             type="button"
                                             onClick={() => startEdit(subcategory)}
                                             className="rounded-md p-1 text-gray-400 transition hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20"
-                                            title="编辑子分类"
+                                            title={t('categoryManager.editSubcategory', 'Edit subcategory')}
                                         >
                                             <Edit2 size={13} />
                                         </button>
@@ -199,7 +201,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                             type="button"
                                             onClick={() => setDeleteConfirmId(subcategory.id)}
                                             className="rounded-md p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
-                                            title="删除子分类"
+                                            title={t('categoryManager.deleteSubcategory', 'Delete subcategory')}
                                         >
                                             <Trash2 size={13} />
                                         </button>
@@ -222,14 +224,14 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                 if (event.key === 'Enter') handleAdd();
                                 if (event.key === 'Escape') setIsAdding(false);
                             }}
-                            placeholder="子分类名称..."
+                            placeholder={t('categoryManager.subcategoryPlaceholder', 'Subcategory name...')}
                             className="min-w-0 flex-1 rounded-lg border border-blue-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none focus:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
                         />
                         <button
                             type="button"
                             onClick={handleAdd}
                             className="rounded-md p-1 text-blue-500 transition hover:bg-blue-100 dark:hover:bg-blue-900/30"
-                            title="添加"
+                            title={t('common.add', 'Add')}
                         >
                             <Check size={14} />
                         </button>
@@ -241,7 +243,7 @@ const InspirationSubcategoryEditor = ({ category, onUpdate }) => {
                                 setErrorMessage('');
                             }}
                             className="rounded-md p-1 text-gray-400 transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                            title="取消"
+                            title={t('common.cancel', 'Cancel')}
                         >
                             <X size={14} />
                         </button>

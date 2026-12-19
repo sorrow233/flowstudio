@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from '../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Download, Upload, FileJson, AlertCircle, CheckCircle2, Loader2, History, RotateCcw, Clock, ChevronLeft, Image as ImageIcon } from 'lucide-react';
+import { X, Download, Upload, FileJson, AlertCircle, CheckCircle2, Loader2, History, RotateCcw, Clock, ChevronLeft, Image as ImageIcon, Globe2 } from 'lucide-react';
 import { useSync } from '../sync/SyncContext';
 import { exportAllData, importData, validateImportData, downloadAsJson, readJsonFile } from './dataUtils';
 import { getLocalBackups } from '../sync/LocalBackupService';
@@ -9,7 +9,7 @@ import Spotlight from '../../components/shared/Spotlight';
 import { useSettings } from '../../hooks/SettingsContext';
 
 const DataManagementModal = ({ isOpen, onClose }) => {
-    const { t } = useTranslation();
+    const { t, language, setLanguage } = useTranslation();
     const [mode, setMode] = useState('menu'); // 'menu' | 'importing' | 'preview' | 'settings' | 'backups'
     const [importFile, setImportFile] = useState(null);
     const [previewData, setPreviewData] = useState(null);
@@ -53,10 +53,10 @@ const DataManagementModal = ({ isOpen, onClose }) => {
             const data = exportAllData(doc);
             const timestamp = new Date().toISOString().split('T')[0];
             downloadAsJson(data, `flowstudio-backup-${timestamp}.json`);
-            setSuccess('数据已成功导出！');
+            setSuccess(t('dataModal.exportSuccess', 'Data exported!'));
             setTimeout(() => setSuccess(''), 3000);
         } catch (err) {
-            setError(`导出失败: ${err.message}`);
+            setError(t('dataModal.exportFailed', 'Export failed: {message}').replace('{message}', err.message));
         } finally {
             setLoading(false);
         }
@@ -67,16 +67,16 @@ const DataManagementModal = ({ isOpen, onClose }) => {
         try {
             const validation = validateImportData(backup.data);
             if (!validation.valid) {
-                setError('备份数据验证失败: ' + validation.errors.join('\n'));
+                setError(t('dataModal.backupValidationFailed', 'Validation failed: ') + validation.errors.join('\n'));
                 return;
             }
 
-            setImportFile({ name: `自动备份 (${new Date(backup.timestamp).toLocaleString()})` });
+            setImportFile({ name: t('dataModal.autoBackupLabel', 'Auto backup ({date})').replace('{date}', new Date(backup.timestamp).toLocaleString()) });
             setPreviewData(backup.data);
             setImportMode('replace'); // 恢复备份默认使用覆盖模式
             setMode('preview');
         } catch (e) {
-            setError('加载备份失败: ' + e.message);
+            setError(t('dataModal.backupLoadFailed', 'Load failed: ') + e.message);
         }
     };
 
@@ -134,7 +134,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                 handleFileSelect({ target: { files: dataTransfer.files } });
             }
         } else {
-            setError('请上传 JSON 文件');
+            setError(t('dataModal.importJsonOnly', 'Please upload a JSON file'));
         }
     };
 
@@ -145,12 +145,12 @@ const DataManagementModal = ({ isOpen, onClose }) => {
         setLoading(true);
         try {
             importData(doc, previewData, importMode);
-            setSuccess('数据导入成功！页面将刷新以应用更改。');
+            setSuccess(t('dataModal.importSuccess', 'Imported! Reloading...'));
             setTimeout(() => {
                 window.location.reload();
             }, 1500);
         } catch (err) {
-            setError(`导入失败: ${err.message}`);
+            setError(t('dataModal.importFailed', 'Import failed: {message}').replace('{message}', err.message));
             setLoading(false);
         }
     };
@@ -210,14 +210,14 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                         <ChevronLeft size={16} />
                                     </button>
                                 )}
-                                {mode === 'menu' && '设置'}
-                                {mode === 'preview' && '导入预览'}
-                                {mode === 'backups' && '本地备份历史'}
+                                {mode === 'menu' && t('dataModal.titleMenu', 'Settings')}
+                                {mode === 'preview' && t('dataModal.titlePreview', 'Import Preview')}
+                                {mode === 'backups' && t('dataModal.titleBackups', 'Local Backups')}
                             </h2>
                             <p className="text-sm text-gray-400 mt-1.5 tracking-wide">
-                                {mode === 'menu' && '管理应用偏好与数据'}
-                                {mode === 'preview' && '确认导入以下数据'}
-                                {mode === 'backups' && '每小时自动备份，最多保留3天'}
+                                {mode === 'menu' && t('dataModal.descMenu', 'Preferences and data')}
+                                {mode === 'preview' && t('dataModal.descPreview', 'Review before importing')}
+                                {mode === 'backups' && t('dataModal.descBackups', 'Hourly auto backups')}
                             </p>
                         </div>
                         <button
@@ -247,6 +247,38 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                     {/* Main Menu */}
                     {mode === 'menu' && (
                         <div className="space-y-4">
+                            {/* Language Switcher */}
+                            <div className="p-4 bg-gray-50/50 dark:bg-gray-800/30 rounded-2xl border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center shrink-0">
+                                        <Globe2 size={18} className="text-indigo-600 dark:text-indigo-400" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="font-medium text-sm text-gray-900 dark:text-white">{t('dataModal.languageLabel', 'Language')}</div>
+                                        <div className="text-xs text-gray-400 truncate">{t('dataModal.languageDesc', 'Switch workspace language')}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1 bg-white dark:bg-gray-900 p-1 rounded-xl border border-gray-100 dark:border-gray-700 shrink-0">
+                                    {[
+                                        { code: 'ja', label: '日本語' },
+                                        { code: 'en', label: 'EN' },
+                                        { code: 'zh', label: '中文' },
+                                    ].map((opt) => (
+                                        <button
+                                            key={opt.code}
+                                            type="button"
+                                            onClick={() => setLanguage(opt.code)}
+                                            className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${language === opt.code
+                                                ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900'
+                                                : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                                                }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             {/* Local Backups Button */}
                             <Spotlight className="rounded-2xl" spotColor="rgba(147, 51, 234, 0.1)">
                                 <button
@@ -257,8 +289,8 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                         <History size={22} className="text-purple-600 dark:text-purple-400" />
                                     </div>
                                     <div className="text-left flex-1 min-w-0">
-                                        <div className="font-medium text-gray-900 dark:text-white">本地备份</div>
-                                        <div className="text-xs text-gray-400 mt-0.5">查看和恢复自动备份</div>
+                                        <div className="font-medium text-gray-900 dark:text-white">{t('dataModal.backups', 'Local Backups')}</div>
+                                        <div className="text-xs text-gray-400 mt-0.5">{t('dataModal.backupsDesc', 'View and restore auto backups')}</div>
                                     </div>
                                 </button>
                             </Spotlight>
@@ -274,9 +306,9 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                         <ImageIcon size={22} className="text-pink-600 dark:text-pink-400" />
                                     </div>
                                     <div className="text-left flex-1 min-w-0">
-                                        <div className="font-medium text-gray-900 dark:text-white">图片上传压缩</div>
+                                        <div className="font-medium text-gray-900 dark:text-white">{t('dataModal.compress', 'Image Compression')}</div>
                                         <div className="text-xs text-gray-400 mt-0.5">
-                                            {compressImagesToWebp ? '上传前自动转为 WebP' : '保留原图格式上传'}
+                                            {compressImagesToWebp ? t('dataModal.compressOn', 'Convert to WebP') : t('dataModal.compressOff', 'Keep original format')}
                                         </div>
                                     </div>
                                     <div
@@ -299,8 +331,8 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                         <Download size={22} className="text-emerald-600 dark:text-emerald-400" />
                                     </div>
                                     <div className="text-left flex-1 min-w-0">
-                                        <div className="font-medium text-gray-900 dark:text-white">导出数据</div>
-                                        <div className="text-xs text-gray-400 mt-0.5">下载所有项目和配置</div>
+                                        <div className="font-medium text-gray-900 dark:text-white">{t('dataModal.export', 'Export Data')}</div>
+                                        <div className="text-xs text-gray-400 mt-0.5">{t('dataModal.exportDesc', 'Download all items as JSON')}</div>
                                     </div>
                                 </button>
                             </Spotlight>
@@ -317,8 +349,8 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                         <Upload size={26} className="text-blue-600 dark:text-blue-400" />
                                     </div>
                                     <div className="text-center">
-                                        <div className="font-medium text-gray-900 dark:text-white">导入数据</div>
-                                        <div className="text-xs text-gray-400 mt-1">拖拽或点击选择 JSON 文件</div>
+                                        <div className="font-medium text-gray-900 dark:text-white">{t('dataModal.import', 'Import Data')}</div>
+                                        <div className="text-xs text-gray-400 mt-1">{t('dataModal.importDesc', 'Drop or select a JSON file')}</div>
                                     </div>
                                     <input
                                         ref={fileInputRef}
@@ -338,8 +370,8 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                             {backups.length === 0 ? (
                                 <div className="text-center py-12 text-gray-400 bg-gray-50/50 dark:bg-gray-800/30 rounded-2xl border border-gray-100 dark:border-gray-800">
                                     <History size={48} className="mx-auto mb-4 opacity-10" />
-                                    <p className="text-sm font-light">暂无本地备份</p>
-                                    <p className="text-[10px] mt-2 tracking-wide">系统会在您在线时每小时自动备份</p>
+                                    <p className="text-sm font-light">{t('dataModal.noBackups', 'No backups yet')}</p>
+                                    <p className="text-[10px] mt-2 tracking-wide">{t('dataModal.noBackupsHint', 'Hourly auto backups while online')}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-3">
@@ -362,14 +394,14 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                                 <button
                                                     onClick={() => handleRestoreBackup(backup)}
                                                     className="p-2 bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 rounded-xl shadow-sm hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors ring-1 ring-gray-100 dark:ring-gray-800"
-                                                    title="恢复此备份"
+                                                    title={t('dataModal.restoreThis', 'Restore')}
                                                 >
                                                     <RotateCcw size={16} />
                                                 </button>
                                                 <button
                                                     onClick={() => handleDownloadBackup(backup)}
                                                     className="p-2 bg-white dark:bg-gray-900 text-emerald-600 dark:text-emerald-400 rounded-xl shadow-sm hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors ring-1 ring-gray-100 dark:ring-gray-800"
-                                                    title="下载 JSON"
+                                                    title={t('dataModal.downloadJson', 'Download JSON')}
                                                 >
                                                     <Download size={16} />
                                                 </button>
@@ -384,7 +416,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                     onClick={() => setMode('menu')}
                                     className="text-xs text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
                                 >
-                                    返回主菜单
+                                    {t('dataModal.backToMenu', 'Back to menu')}
                                 </button>
                             </div>
                         </div>
@@ -401,7 +433,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                 <div className="flex-1 min-w-0">
                                     <div className="font-medium text-gray-900 dark:text-white truncate">{importFile?.name}</div>
                                     <div className="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-bold">
-                                        导出于 {new Date(previewData.exportedAt).toLocaleString('zh-CN')}
+                                        {t('dataModal.exportedAt', 'Exported: {date}').replace('{date}', new Date(previewData.exportedAt).toLocaleString(language === 'ja' ? 'ja-JP' : undefined))}
                                     </div>
                                 </div>
                             </div>
@@ -414,15 +446,15 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="p-4 bg-amber-50/50 dark:bg-amber-900/10 rounded-2xl text-center border border-amber-100/50 dark:border-amber-900/20">
                                             <div className="text-2xl font-light text-amber-600 dark:text-amber-400">{summary.projects}</div>
-                                            <div className="text-[10px] text-amber-500/80 uppercase tracking-widest font-bold mt-1">项目</div>
+                                            <div className="text-[10px] text-amber-500/80 uppercase tracking-widest font-bold mt-1">{t('dataModal.summaryProjects', 'Items')}</div>
                                         </div>
                                         <div className="p-4 bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl text-center border border-blue-100/50 dark:border-blue-900/20">
                                             <div className="text-2xl font-light text-blue-600 dark:text-blue-400">{summary.commands}</div>
-                                            <div className="text-[10px] text-blue-500/80 uppercase tracking-widest font-bold mt-1">命令</div>
+                                            <div className="text-[10px] text-blue-500/80 uppercase tracking-widest font-bold mt-1">{t('dataModal.summaryCommands', 'Commands')}</div>
                                         </div>
                                         <div className="p-4 bg-purple-50/50 dark:bg-purple-900/10 rounded-2xl text-center border border-purple-100/50 dark:border-purple-900/20">
                                             <div className="text-2xl font-light text-purple-600 dark:text-purple-400">{summary.categories}</div>
-                                            <div className="text-[10px] text-purple-500/80 uppercase tracking-widest font-bold mt-1">自定义分类</div>
+                                            <div className="text-[10px] text-purple-500/80 uppercase tracking-widest font-bold mt-1">{t('dataModal.summaryCategories', 'Categories')}</div>
                                         </div>
                                     </div>
                                 );
@@ -430,7 +462,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
 
                             {/* Import Mode Selection */}
                             <div className="space-y-3">
-                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block px-1">导入模式</label>
+                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block px-1">{t('dataModal.importMode', 'Import mode')}</label>
                                 <div className="flex gap-2 p-1 bg-gray-50/50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800">
                                     <button
                                         onClick={() => setImportMode('merge')}
@@ -439,7 +471,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                             : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
                                             }`}
                                     >
-                                        合并
+                                        {t('dataModal.merge', 'Merge')}
                                     </button>
                                     <button
                                         onClick={() => setImportMode('replace')}
@@ -448,11 +480,11 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                             : 'text-gray-400 hover:text-red-400 dark:hover:text-red-400'
                                             }`}
                                     >
-                                        覆盖
+                                        {t('dataModal.replace', 'Replace')}
                                     </button>
                                 </div>
                                 <p className="text-[10px] text-gray-400 px-1 italic">
-                                    {importMode === 'merge' ? '在现有数据基础上追加导入项' : '清空当前所有数据并替换为备份内容'}
+                                    {importMode === 'merge' ? t('dataModal.mergeHint', 'Merge with existing data') : t('dataModal.replaceHint', 'Replace existing data')}
                                 </p>
                             </div>
 
@@ -462,7 +494,7 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                     onClick={resetState}
                                     className="flex-1 py-4 bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 rounded-2xl font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border border-gray-100 dark:border-gray-700"
                                 >
-                                    取消
+                                    {t('common.cancel', 'Cancel')}
                                 </button>
                                 <button
                                     onClick={executeImport}
@@ -472,10 +504,10 @@ const DataManagementModal = ({ isOpen, onClose }) => {
                                     {loading ? (
                                         <>
                                             <Loader2 size={18} className="animate-spin" />
-                                            导入中...
+                                            {t('dataModal.importing', 'Importing...')}
                                         </>
                                     ) : (
-                                        '确认导入'
+                                        t('dataModal.confirmImport', 'Import')
                                     )}
                                 </button>
                             </div>

@@ -70,6 +70,26 @@ function isCacheableHtml(response) {
     return response && response.ok && (response.headers.get('content-type') || '').includes('text/html');
 }
 
+function validAsset(path, response) {
+    const type = (response.headers.get('content-type') || '').split(';')[0].trim();
+    if (/\.m?js$/i.test(path)) return /^(application|text)\/(java|ecma)script$/i.test(type);
+    if (/\.css$/i.test(path)) return /^text\/css$/i.test(type);
+    return true;
+}
+
+// A Pages fallback can answer a missing module with a 200 HTML document.
+// Retry on a different cache key, never cache or serve that document as code.
+async function fetchAsset(request, path, init) {
+    const response = await fetch(request, init);
+    if (validAsset(path, response) && response.ok) return response;
+    if (!/\.(m?js|css)$/i.test(path)) return response;
+    const url = new URL(typeof request === 'string' ? request : request.url, self.location.origin);
+    url.searchParams.set('asset-retry', BUILD_ID);
+    const retry = await fetch(url.href, { cache: 'no-store', credentials: 'same-origin' });
+    if (retry.ok && validAsset(path, retry)) return retry;
+    return new Response(null, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+}
+
 async function precacheShell() {
     const cache = await caches.open(SHELL_CACHE);
 
@@ -82,8 +102,8 @@ async function precacheShell() {
     // 逐个缓存，单个静态文件失败不拖垮整个安装（失败的文件会在运行时按需补齐）。
     await Promise.all(PRECACHE_URLS.map(async (url) => {
         try {
-            const response = await fetch(url, { cache: 'reload', credentials: 'same-origin' });
-            if (response.ok) {
+            const response = await fetchAsset(url, url, { cache: 'reload', credentials: 'same-origin' });
+            if (response.ok && validAsset(url, response)) {
                 await cache.put(url, await toCleanResponse(response));
             }
         } catch (error) {
@@ -162,11 +182,24 @@ async function handleNavigation(event) {
 }
 
 async function cacheFirst(request, cacheName, maxEntries) {
-    const cached = await caches.match(request, MATCH_OPTIONS);
-    if (cached) return cached;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const asset = url.origin === self.location.origin && path.startsWith('/assets/');
+    if (asset) {
+        for (const name of [SHELL_CACHE, cacheName]) {
+            const store = await caches.open(name);
+            const hit = await store.match(request, MATCH_OPTIONS);
+            if (!hit) continue;
+            if (hit.ok && validAsset(path, hit)) return hit;
+            await store.delete(request, MATCH_OPTIONS);
+        }
+    } else {
+        const cached = await caches.match(request, MATCH_OPTIONS);
+        if (cached) return cached;
+    }
 
-    const response = await fetch(request);
-    if (response.ok || response.type === 'opaque') {
+    const response = asset ? await fetchAsset(request, path) : await fetch(request);
+    if ((response.ok || response.type === 'opaque') && validAsset(path, response)) {
         const cache = await caches.open(cacheName);
         await cache.put(request, response.clone());
         if (maxEntries) void trimCache(cacheName, maxEntries);

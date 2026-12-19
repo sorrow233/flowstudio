@@ -39,9 +39,9 @@ const seoConfig = {
         },
         ja: {
             name: 'Flow Studio',
-            tagline: 'AIネイティブ開発環境',
-            defaultTitle: 'Flow Studio | AIネイティブ開発環境',
-            defaultDescription: 'Flow Studioで AI 開発ワークフローを編成。インスピレーションからデプロイまで。',
+            tagline: '思考整理・ワークフロー管理ワークスペース',
+            defaultTitle: 'Flow Studio | 思考整理・ワークフロー管理ワークスペース',
+            defaultDescription: 'オフライン優先・クラウド同期対応の軽量ワークスペース。思考の記録、定型ワークフローの再利用、継続データの可視化をひとつに統合。',
         },
         ko: {
             name: 'Flow Studio',
@@ -63,8 +63,8 @@ const seoConfig = {
                 description: 'Orchestrate your AI development workflow with Flow Studio. Complete project lifecycle management from inspiration capture to commercial deployment.',
             },
             ja: {
-                title: 'Flow Studio | AIネイティブ開発環境',
-                description: 'Flow StudioでAI開発ワークフローを編成。インスピレーションのキャプチャから商用デプロイまで、完全なプロジェクトライフサイクル管理。',
+                title: 'Flow Studio | 思考整理・ワークフロー管理ワークスペース',
+                description: 'オフライン優先・クラウド同期対応の軽量ワークスペース。思考の記録、定型ワークフローの再利用、継続データの可視化をひとつに統合。',
             },
             ko: {
                 title: 'Flow Studio | AI 네이티브 개발 환경',
@@ -139,8 +139,8 @@ const seoConfig = {
                 description: 'Manage common commands and links in your dev workflow. Organized by stage, one-click copy, boost development efficiency.',
             },
             ja: {
-                title: 'コマンドセンター | Flow Studio',
-                description: '開発ワークフロー内の一般的なコマンドとリンクを管理。ステージ別に整理、ワンクリックコピー、開発効率向上。',
+                title: 'ブループリント | Flow Studio',
+                description: '調査・開発・執筆で繰り返し使う手順やテンプレートを段階別に整理し、ワンクリックでコピーできます。',
             },
             ko: {
                 title: '커맨드 센터 | Flow Studio',
@@ -159,7 +159,7 @@ const seoConfig = {
             },
             ja: {
                 title: 'データセンター | Flow Studio',
-                description: 'データとローカルバックアップの管理。インポート、エクスポート、データ復元。',
+                description: '記録の文字数、タスク完了率、推移グラフをローカルで自動集計。バックアップと復元にも対応。',
             },
             ko: {
                 title: '데이터 센터 | Flow Studio',

@@ -401,7 +401,7 @@ const InspirationItem = React.forwardRef(({
                                     ? 'bg-white/94 dark:bg-slate-900/94 border-slate-300/80 dark:border-slate-600/80 text-slate-400 dark:text-slate-500'
                                     : 'bg-white/95 dark:bg-gray-900/95 border-gray-300 dark:border-gray-600 text-transparent'
                                 }`}
-                        aria-label={isSelected ? '取消选择' : '选择此项'}
+                        aria-label={isSelected ? t('inspiration.deselectItem', 'Deselect') : t('inspiration.selectItem', 'Select')}
                     >
                         <Check
                             size={isIOSSelectionUi ? 14 : 10}
@@ -520,12 +520,21 @@ const InspirationItem = React.forwardRef(({
                                         <span className="mx-1.5 opacity-20">·</span>
                                         <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-medium ${isCompleted ? 'opacity-60' : ''}`}>
                                             <span className={`h-1.5 w-1.5 rounded-full ${todoAiAssistMeta.dotClassName}`} />
-                                            <span>{todoAiAssistMeta.shortLabel}</span>
+                                            <span>{({
+                                                ai_done: t('inspiration.todoFilters.aiDone', todoAiAssistMeta.shortLabel),
+                                                ai_involved: t('inspiration.todoFilters.aiInvolved', todoAiAssistMeta.shortLabel),
+                                                user_done: t('inspiration.todoFilters.userDone', todoAiAssistMeta.shortLabel),
+                                                unclassified: t('inspiration.todoFilters.unclassified', todoAiAssistMeta.shortLabel),
+                                            })[todoAiAssistMeta.value] || todoAiAssistMeta.shortLabel}</span>
                                         </span>
                                         <span className="mx-1.5 opacity-20">·</span>
                                         <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-medium ${isCompleted ? 'opacity-60' : ''}`}>
                                             <span className={`h-1.5 w-1.5 rounded-full ${todoConflictMeta.dotClassName}`} />
-                                            <span>{todoConflictMeta.shortLabel}</span>
+                                            <span>{({
+                                                major_conflict: t('inspiration.todoFilters.majorConflict', todoConflictMeta.shortLabel),
+                                                minor_conflict: t('inspiration.todoFilters.minorConflict', todoConflictMeta.shortLabel),
+                                                conflict_unclassified: t('inspiration.todoFilters.unclassified', todoConflictMeta.shortLabel),
+                                            })[todoConflictMeta.value] || todoConflictMeta.shortLabel}</span>
                                         </span>
                                     </>
                                 )}
@@ -542,7 +551,7 @@ const InspirationItem = React.forwardRef(({
                                                 onSetSubcategory?.(idea.id, event.target.value);
                                             }}
                                             className="max-w-[140px] rounded-full border border-gray-200/70 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-gray-500 outline-none transition hover:border-gray-300 focus:border-gray-300 dark:border-gray-700/70 dark:bg-gray-900/70 dark:text-gray-400"
-                                            title="设置子分类"
+                                            title={t('inspiration.setSubcategory', 'Subcategory')}
                                         >
                                             {subcategoryOptions.map((option) => (
                                                 <option key={option.value} value={option.value}>

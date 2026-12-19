@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { shareService } from '../shareService';
 import { COMMAND_CATEGORIES } from '../../../utils/constants';
+import { useTranslation } from '../../i18n';
 
 const CATEGORY_ICONS = {
     'LayoutGrid': LayoutGrid,
@@ -18,6 +19,7 @@ const CATEGORY_ICONS = {
 };
 
 const ShareBrowserModal = ({ isOpen, onClose, onImport }) => {
+    const { t } = useTranslation();
     const [shares, setShares] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [search, setSearch] = useState('');
@@ -124,8 +126,8 @@ const ShareBrowserModal = ({ isOpen, onClose, onImport }) => {
                                         <Globe2 size={24} />
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-medium text-gray-900">社区分享库</h3>
-                                        <p className="text-sm text-gray-500">发现并导入其他开发者的配置</p>
+                                        <h3 className="text-xl font-medium text-gray-900">{t('share.browserTitle', 'Community Library')}</h3>
+                                        <p className="text-sm text-gray-500">{t('share.browserSubtitle', 'Discover and import templates')}</p>
                                     </div>
                                 </div>
                                 <button
@@ -143,7 +145,7 @@ const ShareBrowserModal = ({ isOpen, onClose, onImport }) => {
                                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                                 <input
                                     type="text"
-                                    placeholder="搜索命令..."
+                                    placeholder={t('share.searchPlaceholder', 'Search templates...')}
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                     className="w-full pl-10 pr-4 py-2.5 bg-gray-50 rounded-xl focus:bg-white focus:ring-2 focus:ring-gray-200 transition-all outline-none text-sm"
@@ -176,7 +178,7 @@ const ShareBrowserModal = ({ isOpen, onClose, onImport }) => {
                                                 <div className={`w-3 h-3 rounded-full ${cat.color.split(' ')[0]}`} />
                                             </button>
                                             <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 text-white text-[10px] rounded opacity-0 group-hover/cat:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                                                {cat.label}
+                                                {t(`categories.${cat.id}`, cat.label)}
                                             </div>
                                         </div>
                                     );
@@ -202,8 +204,8 @@ const ShareBrowserModal = ({ isOpen, onClose, onImport }) => {
                             ) : filteredShares.length === 0 ? (
                                 <div className="text-center py-20 text-gray-400">
                                     <Globe2 size={48} className="mx-auto mb-4 opacity-20" />
-                                    <p className="text-lg">暂无分享内容</p>
-                                    <p className="text-sm mt-1">成为第一个分享者吧！</p>
+                                    <p className="text-lg">{t('share.emptyTitle', 'No shared items yet')}</p>
+                                    <p className="text-sm mt-1">{t('share.emptySubtitle', 'Be the first to share!')}</p>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

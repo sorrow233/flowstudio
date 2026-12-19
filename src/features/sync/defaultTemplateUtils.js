@@ -1,11 +1,5 @@
 import * as Y from 'yjs';
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_SOURCE } from '../../data/defaultTemplate';
-
-const DEFAULT_TEMPLATE_IDS = new Set(
-    (DEFAULT_TEMPLATE.inspirations || [])
-        .map((item) => item?.id)
-        .filter(Boolean)
-);
+import { ALL_DEFAULT_TEMPLATE_IDS, DEFAULT_TEMPLATE_SOURCE } from '../../data/defaultTemplate.js';
 
 const readValue = (value) => {
     if (value instanceof Y.Map) {
@@ -28,7 +22,7 @@ export const isDefaultTemplateItem = (value) => {
         return true;
     }
 
-    return typeof item.id === 'string' && DEFAULT_TEMPLATE_IDS.has(item.id);
+    return typeof item.id === 'string' && ALL_DEFAULT_TEMPLATE_IDS.has(item.id);
 };
 
 export const getDefaultTemplateItemIndexes = (doc, arrayName = 'all_projects') => {
@@ -46,7 +40,7 @@ export const getDefaultTemplateItemIndexes = (doc, arrayName = 'all_projects') =
     return indexes;
 };
 
-export const removeDefaultTemplateItems = (doc, arrayName = 'all_projects') => {
+export const removeDefaultTemplateItemsFromArray = (doc, arrayName) => {
     const indexes = getDefaultTemplateItemIndexes(doc, arrayName);
 
     if (indexes.length === 0) {
@@ -63,4 +57,14 @@ export const removeDefaultTemplateItems = (doc, arrayName = 'all_projects') => {
     });
 
     return indexes.length;
+};
+
+export const removeDefaultTemplateItems = (doc, arrayName) => {
+    if (arrayName) {
+        return removeDefaultTemplateItemsFromArray(doc, arrayName);
+    }
+    return (
+        removeDefaultTemplateItemsFromArray(doc, 'all_projects')
+        + removeDefaultTemplateItemsFromArray(doc, 'all_commands')
+    );
 };

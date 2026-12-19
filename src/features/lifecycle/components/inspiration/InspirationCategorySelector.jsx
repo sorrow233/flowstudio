@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Settings2 } from 'lucide-react';
 import { useTheme } from '../../../../hooks/ThemeContext';
+import { useTranslation } from '../../../i18n';
 
 const InspirationCategorySelector = ({
     categories = [],
@@ -14,6 +15,7 @@ const InspirationCategorySelector = ({
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const selectorRef = useRef(null);
     const { isDark } = useTheme();
+    const { t } = useTranslation();
     const selectedCategoryInfo = useMemo(
         () => categories.find((category) => category.id === selectedCategory) || categories[0] || null,
         [categories, selectedCategory]
@@ -73,7 +75,7 @@ const InspirationCategorySelector = ({
                             ? 'hover:bg-white'
                             : 'hover:bg-white/60 dark:hover:bg-gray-800/60'
                         }`}
-                    title="打开分类列表"
+                    title={t('inspiration.openCategoryList', 'Open categories')}
                     aria-haspopup="menu"
                     aria-expanded={isMenuOpen}
                 >
@@ -165,8 +167,8 @@ const InspirationCategorySelector = ({
                             }}
                             className="relative w-8 h-8 flex items-center justify-center rounded-full transition-all duration-300 group/dot flex-shrink-0"
                             title={category.id === 'todo'
-                                ? `${category.label} · 双击打开 AI 批量导入`
-                                : `${category.label} · 双击复制该分类`}
+                                ? t('inspiration.categoryDoubleClickTodo', '{label}').replace('{label}', category.label)
+                                : t('inspiration.categoryDoubleClickCopy', '{label}').replace('{label}', category.label)}
                         >
                             {selectedCategory === category.id && (
                                 <motion.div
@@ -196,7 +198,7 @@ const InspirationCategorySelector = ({
                         ? 'hover:bg-slate-100'
                         : 'hover:bg-gray-100 dark:hover:bg-gray-800'
                         }`}
-                    title="管理分类"
+                    title={t('inspiration.manageCategories', 'Manage categories')}
                 >
                     <Settings2 size={14} className="text-gray-400 group-hover/settings:text-gray-600 dark:group-hover/settings:text-gray-300 transition-colors" />
                 </button>

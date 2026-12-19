@@ -1,6 +1,7 @@
 import React from 'react';
 import { Layers2 } from 'lucide-react';
 import { hexToRgba } from './categoryThemeUtils';
+import { useTranslation } from '../../../i18n';
 
 const InspirationSubcategoryFilter = ({
     options = [],
@@ -8,6 +9,7 @@ const InspirationSubcategoryFilter = ({
     accentHex = '#ec4899',
     onSelect,
 }) => {
+    const { t } = useTranslation();
     if (!Array.isArray(options) || options.length <= 2) return null;
 
     return (
@@ -18,7 +20,7 @@ const InspirationSubcategoryFilter = ({
                     borderColor: hexToRgba(accentHex, 0.2),
                     backgroundColor: hexToRgba(accentHex, 0.06),
                 }}
-                title="当前大分类的子分类"
+                title={t('inspiration.subcategoryTooltip', 'Subcategories')}
             >
                 <Layers2 size={13} />
             </div>
@@ -44,7 +46,7 @@ const InspirationSubcategoryFilter = ({
                                 borderColor: hexToRgba(accentHex, 0.22),
                                 backgroundColor: hexToRgba(accentHex, 0.07),
                             }}
-                        title={`查看 ${option.label}`}
+                        title={t('inspiration.viewSubcategory', '{label}').replace('{label}', option.label)}
                     >
                         {option.label}
                         <span

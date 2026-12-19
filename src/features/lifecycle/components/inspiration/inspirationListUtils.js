@@ -127,19 +127,27 @@ export const limitRecentAndWeeklyIdeaGroups = ({
     };
 };
 
-export const formatTodoDayLabel = (date, now = new Date()) => {
+export const formatTodoDayLabel = (date, now = new Date(), options = {}) => {
+    const { language = 'zh', t } = options;
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const targetDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const diffDays = Math.floor((today - targetDay) / (24 * 60 * 60 * 1000));
 
-    if (diffDays === 0) return '今天';
-    if (diffDays === 1) return '昨天';
+    if (diffDays === 0) return t ? t('inspiration.today', '今天') : (language === 'ja' ? '今日' : language === 'en' ? 'Today' : '今天');
+    if (diffDays === 1) return t ? t('inspiration.yesterday', '昨天') : (language === 'ja' ? '昨日' : language === 'en' ? 'Yesterday' : '昨天');
     if (diffDays < 7) {
-        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const defaultWeekdays = language === 'ja'
+            ? ['日', '月', '火', '水', '木', '金', '土']
+            : language === 'en'
+                ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const translated = t ? t('inspiration.weekdays') : null;
+        const weekdays = Array.isArray(translated) && translated.length === 7 ? translated : defaultWeekdays;
         return weekdays[date.getDay()];
     }
+    const intlLocale = language === 'ja' ? 'ja-JP' : language === 'ko' ? 'ko-KR' : language === 'en' ? 'en-US' : 'zh-CN';
     if (date.getFullYear() === now.getFullYear()) {
-        return date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+        return date.toLocaleDateString(intlLocale, { month: 'long', day: 'numeric' });
     }
-    return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+    return date.toLocaleDateString(intlLocale, { year: 'numeric', month: 'long', day: 'numeric' });
 };

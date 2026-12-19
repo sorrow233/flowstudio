@@ -85,6 +85,20 @@ const TODO_AI_HINT_SEEN_KEY = 'flowstudio_todo_ai_hint_seen';
 const CATEGORY_COPY_HINT_SEEN_KEY = 'flowstudio_category_copy_hint_seen';
 
 
+const DEFAULT_CATEGORY_ALIASES = new Set([
+    '随记', '代办', '待办', '情绪',
+    'メモ', 'タスク', '振り返り',
+    'Notes', 'Tasks', 'Reflections',
+]);
+
+const localizeCategoryLabel = (cat, t) => {
+    if (!cat) return '';
+    if (['note', 'todo', 'emotion'].includes(cat.id) && DEFAULT_CATEGORY_ALIASES.has(cat.label)) {
+        return t(`inspiration.defaultCategories.${cat.id}`, cat.label);
+    }
+    return cat.label;
+};
+
 const InspirationModule = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -127,18 +141,21 @@ const InspirationModule = () => {
 
         return Array.from(uniqueMap.values()).map(cat => {
             const defaultCat = INSPIRATION_CATEGORIES.find(d => d.id === cat.id);
-            if (defaultCat) {
-                return {
+            const merged = defaultCat
+                ? {
                     ...defaultCat,
                     ...cat,
                     textColor: cat.textColor || defaultCat.textColor,
                     dotColor: cat.dotColor || defaultCat.dotColor,
                     color: cat.color || defaultCat.color
-                };
-            }
-            return cat;
+                }
+                : cat;
+            return {
+                ...merged,
+                label: localizeCategoryLabel(merged, t),
+            };
         });
-    }, [syncedCategories]);
+    }, [syncedCategories, t]);
     const categoryConfigList = useMemo(() => categories, [categories]);
     const hasLoadedSyncedCategories = syncedCategories.length > 0;
 
@@ -313,19 +330,25 @@ const InspirationModule = () => {
         [categoryIdeasMap, selectedCategory]
     );
     const subcategoryFilterOptions = useMemo(
-        () => buildInspirationSubcategoryFilterOptions(selectedCategoryIdeas, selectedCategorySubcategories),
-        [selectedCategoryIdeas, selectedCategorySubcategories]
+        () => buildInspirationSubcategoryFilterOptions(selectedCategoryIdeas, selectedCategorySubcategories).map((option) => (
+            option.value === INSPIRATION_SUBCATEGORY_FILTER_ALL
+                ? { ...option, label: t('common.all', 'All') }
+                : option.value === INSPIRATION_SUBCATEGORY_UNCATEGORIZED
+                    ? { ...option, label: t('inspiration.uncategorized', 'Uncategorized') }
+                    : option
+        )),
+        [selectedCategoryIdeas, selectedCategorySubcategories, t]
     );
     const itemSubcategoryOptions = useMemo(() => {
         if (selectedCategorySubcategories.length === 0) return [];
         return [
-            { value: INSPIRATION_SUBCATEGORY_UNCATEGORIZED, label: '未分类' },
+            { value: INSPIRATION_SUBCATEGORY_UNCATEGORIZED, label: t('inspiration.uncategorized', 'Uncategorized') },
             ...selectedCategorySubcategories.map((subcategory) => ({
                 value: subcategory.id,
                 label: subcategory.label,
             })),
         ];
-    }, [selectedCategorySubcategories]);
+    }, [selectedCategorySubcategories, t]);
     const filterIdeasBySelectedSubcategory = useCallback((sourceIdeas = []) => {
         if (selectedSubcategory === INSPIRATION_SUBCATEGORY_FILTER_ALL) {
             return sourceIdeas;
@@ -474,7 +497,10 @@ const InspirationModule = () => {
         const selectedIdeas = ideas.filter((idea) => selectedIdSet.has(idea.id));
         if (selectedIdeas.length === 0) return;
 
-        const confirmed = window.confirm(`确认删除已选 ${selectedIdeas.length} 项吗？可在 5 秒内撤销。`);
+        const confirmed = window.confirm(
+            t('inspiration.confirmDeleteSelected', '确认删除已选 {count} 项吗？可在 5 秒内撤销。')
+                .replace('{count}', String(selectedIdeas.length))
+        );
         if (!confirmed) return;
 
         setDeletedIdeas((prev) => [...prev, ...selectedIdeas]);
@@ -1703,6 +1729,14 @@ const InspirationModule = () => {
                                 {TODO_AI_FILTER_OPTIONS.map((option) => {
                                     const count = todoAiFilterCounts[option.value] || 0;
                                     const isActive = todoAiFilter === option.value;
+                                    const label = ({
+                                        all: t('inspiration.todoFilters.all', option.label),
+                                        [TODO_AI_FILTER_PENDING]: t('inspiration.todoFilters.pending', option.label),
+                                        [TODO_AI_CLASS_UNCLASSIFIED]: t('inspiration.todoFilters.unclassified', option.label),
+                                        ai_done: t('inspiration.todoFilters.aiDone', option.label),
+                                        ai_involved: t('inspiration.todoFilters.aiInvolved', option.label),
+                                        user_done: t('inspiration.todoFilters.userDone', option.label),
+                                    })[option.value] || option.label;
                                     return (
                                         <button
                                             key={option.value}
@@ -1712,13 +1746,9 @@ const InspirationModule = () => {
                                                 ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
                                                 : 'bg-white/70 dark:bg-gray-900/60 text-blue-500 dark:text-blue-300 border-blue-100 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900/20'
                                                 }`}
-                                            title={option.value === 'all'
-                                                ? '单击切换到全部，双击复制全部待办清单'
-                                                : option.value === TODO_AI_FILTER_PENDING
-                                                    ? '单击切换到所有未完成，双击复制所有未完成清单'
-                                                    : `单击切换到${option.label}，双击复制该分类未完成清单`}
+                                            title={label}
                                         >
-                                            {option.label}
+                                            {label}
                                             <span className={`ml-1.5 ${isActive ? 'text-white/85' : 'text-blue-400 dark:text-blue-400'}`}>
                                                 {count}
                                             </span>
@@ -1730,6 +1760,12 @@ const InspirationModule = () => {
                                 {TODO_CONFLICT_FILTER_OPTIONS.map((option) => {
                                     const count = todoConflictFilterCounts[option.value] || 0;
                                     const isActive = todoConflictFilter === option.value;
+                                    const label = ({
+                                        all: t('inspiration.todoFilters.all', option.label),
+                                        major_conflict: t('inspiration.todoFilters.majorConflict', option.label),
+                                        minor_conflict: t('inspiration.todoFilters.minorConflict', option.label),
+                                        [TODO_CONFLICT_CLASS_UNCLASSIFIED]: t('inspiration.todoFilters.unclassified', option.label),
+                                    })[option.value] || option.label;
                                     return (
                                         <button
                                             key={option.value}
@@ -1739,11 +1775,9 @@ const InspirationModule = () => {
                                                 ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
                                                 : 'bg-white/70 dark:bg-gray-900/60 text-rose-500 dark:text-rose-300 border-rose-100 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-900/20'
                                                 }`}
-                                            title={option.value === 'all'
-                                                ? '单击清除矛盾筛选，双击复制未完成待办清单'
-                                                : `单击切换到${option.label}，再次单击取消筛选，双击复制该分类未完成清单`}
+                                            title={label}
                                         >
-                                            {option.label}
+                                            {label}
                                             <span className={`ml-1.5 ${isActive ? 'text-white/85' : 'text-rose-400 dark:text-rose-400'}`}>
                                                 {count}
                                             </span>

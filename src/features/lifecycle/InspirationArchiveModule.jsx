@@ -35,16 +35,22 @@ const InspirationArchiveModule = () => {
 
         return Array.from(uniqueMap.values()).map((cat) => {
             const defaultCat = INSPIRATION_CATEGORIES.find((item) => item.id === cat.id);
-            if (!defaultCat) return cat;
-            return {
-                ...defaultCat,
-                ...cat,
-                textColor: cat.textColor || defaultCat.textColor,
-                dotColor: cat.dotColor || defaultCat.dotColor,
-                color: cat.color || defaultCat.color,
-            };
+            const merged = defaultCat
+                ? {
+                    ...defaultCat,
+                    ...cat,
+                    textColor: cat.textColor || defaultCat.textColor,
+                    dotColor: cat.dotColor || defaultCat.dotColor,
+                    color: cat.color || defaultCat.color,
+                }
+                : cat;
+            const aliases = new Set(['随记', '代办', '待办', '情绪', 'メモ', 'タスク', '振り返り', 'Notes', 'Tasks', 'Reflections']);
+            const label = ['note', 'todo', 'emotion'].includes(merged.id) && aliases.has(merged.label)
+                ? t(`inspiration.defaultCategories.${merged.id}`, merged.label)
+                : merged.label;
+            return { ...merged, label };
         });
-    }, [syncedCategories]);
+    }, [syncedCategories, t]);
 
     const archivedIdeas = useMemo(() =>
         allProjects

@@ -7,8 +7,10 @@ import PasswordAuthForm from './PasswordAuthForm';
 import MagicLinkAuthForm from './MagicLinkAuthForm';
 import { validateEmailDomain } from './authEmailDomains';
 import { normalizeAuthError } from './authMessages';
+import { useTranslation } from '../i18n';
 
 const AuthModal = ({ isOpen, onClose }) => {
+    const { t } = useTranslation();
     const { login, register, loginWithGoogle, logout, user, sendEmailLoginLink } = useAuth();
     const { showAdvancedFeatures, toggleAdvancedFeatures } = useSettings();
     const [isLogin, setIsLogin] = useState(true);
@@ -30,7 +32,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                 await login(email, password);
             } else {
                 if (!validateEmailDomain(email)) {
-                    throw new Error('注册暂时只支持主流邮箱服务商，请使用常见邮箱地址。');
+                    throw new Error(t('auth.unsupportedDomain', 'Please use a common email provider.'));
                 }
                 await register(email, password);
             }
@@ -50,7 +52,7 @@ const AuthModal = ({ isOpen, onClose }) => {
 
         try {
             const sentTo = await sendEmailLoginLink(email);
-            setNotice(`已发送到 ${sentTo}，去邮箱打开登录链接即可。`);
+            setNotice(t('auth.sentNotice', 'Sent to {email}').replace('{email}', sentTo));
         } catch (currentError) {
             setError(normalizeAuthError(currentError));
         } finally {
@@ -71,12 +73,12 @@ const AuthModal = ({ isOpen, onClose }) => {
     };
 
     const modalTitle = authMethod === 'magic-link'
-        ? '邮箱免密登录'
-        : (isLogin ? '登录云端同步' : '创建同步账户');
+        ? t('auth.magicLinkTitle', 'Email Link Sign In')
+        : (isLogin ? t('auth.loginTitle', 'Sign In to Sync') : t('auth.registerTitle', 'Create Sync Account'));
 
     const modalDescription = authMethod === 'magic-link'
-        ? '打开邮箱点一下链接，就能直接登录 Flow Studio'
-        : (isLogin ? '在多设备之间同步项目与数据' : '为 Flow Studio 开启独立同步空间');
+        ? t('auth.magicLinkDesc', 'Open the link in your email to sign in.')
+        : (isLogin ? t('auth.loginDesc', 'Sync across devices.') : t('auth.registerDesc', 'Create a sync space for Flow Studio.'));
 
     if (!isOpen) return null;
 
@@ -198,7 +200,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                                     : 'text-gray-500 hover:text-gray-700'
                             }`}
                         >
-                            邮箱免密
+                            {t('auth.magicLinkTitle', 'Email link')}
                         </button>
                         <button
                             type="button"
@@ -213,7 +215,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                                     : 'text-gray-500 hover:text-gray-700'
                             }`}
                         >
-                            密码登录
+                            {t('auth.signIn', 'Password')}
                         </button>
                     </div>
 
@@ -244,7 +246,7 @@ const AuthModal = ({ isOpen, onClose }) => {
 
                     <div className="my-6 flex items-center gap-4">
                         <div className="h-px bg-gray-100 flex-1" />
-                        <span className="text-xs text-gray-400 font-mono">或</span>
+                        <span className="text-xs text-gray-400 font-mono">{t('shortcuts.or', 'or')}</span>
                         <div className="h-px bg-gray-100 flex-1" />
                     </div>
 
@@ -259,7 +261,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                             <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.66.81-.18z" fill="#FBBC05" />
                             <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                         </svg>
-                        使用 Google 登录
+                        {t('auth.signInWithGoogle', 'Sign in with Google')}
                     </button>
                 </div>
             </motion.div>

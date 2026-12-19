@@ -17,6 +17,7 @@ import {
     getCategoryColorFields,
     isProtectedInspirationCategory,
 } from '../../domain/inspirationCategoryDefinitions';
+import { useTranslation } from '../../../i18n';
 
 const CategoryManagerRow = ({
     category,
@@ -28,6 +29,7 @@ const CategoryManagerRow = ({
     onMoveByKeyboard,
     onOrderCommit,
 }) => {
+    const { t } = useTranslation();
     const dragControls = useDragControls();
     const [isEditing, setIsEditing] = useState(false);
     const [editLabel, setEditLabel] = useState(category.label || '');
@@ -96,8 +98,8 @@ const CategoryManagerRow = ({
                     }}
                     disabled={isEditing}
                     className="touch-none cursor-grab rounded-lg p-1 text-gray-300 transition-colors hover:bg-white hover:text-gray-500 active:cursor-grabbing disabled:cursor-default disabled:opacity-30 dark:hover:bg-gray-900 dark:hover:text-gray-300"
-                    title="拖动排序；也可使用上下方向键"
-                    aria-label={`调整${category.label}的顺序`}
+                    title={t('categoryManager.dragHint', 'Drag to reorder')}
+                    aria-label={category.label}
                 >
                     <GripVertical size={16} />
                 </button>
@@ -112,12 +114,12 @@ const CategoryManagerRow = ({
                                 onChange={(event) => setEditLabel(event.target.value)}
                                 onKeyDown={handleEditKeyDown}
                                 className="min-w-0 flex-1 rounded-xl border border-sky-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition-shadow focus:ring-2 focus:ring-sky-100 dark:border-sky-800 dark:bg-gray-900 dark:text-gray-200 dark:focus:ring-sky-900/40"
-                                aria-label="分类名称"
+                                aria-label={t('categoryManager.newCategoryPlaceholder', 'Category name')}
                             />
-                            <button type="button" onClick={saveEdit} className="rounded-lg p-2 text-emerald-500 transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-900/20" title="保存">
+                            <button type="button" onClick={saveEdit} className="rounded-lg p-2 text-emerald-500 transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-900/20" title={t('common.save', 'Save')}>
                                 <Check size={16} />
                             </button>
-                            <button type="button" onClick={cancelEdit} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title="取消">
+                            <button type="button" onClick={cancelEdit} className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title={t('common.cancel', 'Cancel')}>
                                 <X size={16} />
                             </button>
                         </div>
@@ -133,7 +135,7 @@ const CategoryManagerRow = ({
                         <div className="flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                             {isDeleteConfirming ? (
                                 <>
-                                    <span className="mr-1 text-[11px] font-medium text-red-500">删除？</span>
+                                    <span className="mr-1 text-[11px] font-medium text-red-500">{t('categoryManager.confirmDeleteShort', 'Delete?')}</span>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -141,11 +143,11 @@ const CategoryManagerRow = ({
                                             setIsDeleteConfirming(false);
                                         }}
                                         className="rounded-lg p-1.5 text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20"
-                                        title="确认删除"
+                                        title={t('categoryManager.confirmDelete', 'Confirm delete')}
                                     >
                                         <Check size={14} />
                                     </button>
-                                    <button type="button" onClick={() => setIsDeleteConfirming(false)} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title="取消">
+                                    <button type="button" onClick={() => setIsDeleteConfirming(false)} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-white dark:hover:bg-gray-900" title={t('common.cancel', 'Cancel')}>
                                         <X size={14} />
                                     </button>
                                 </>
@@ -155,20 +157,20 @@ const CategoryManagerRow = ({
                                         type="button"
                                         onClick={onToggleExpanded}
                                         className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-gray-400 transition-colors hover:bg-sky-50 hover:text-sky-500 dark:hover:bg-sky-900/20 ${isExpanded ? 'bg-sky-50 text-sky-500 dark:bg-sky-900/20 dark:text-sky-300' : ''}`}
-                                        title="管理子分类"
+                                        title={t('categoryManager.manageSubcategories', 'Manage subcategories')}
                                     >
                                         <Layers2 size={14} />
                                         {subcategoryCount > 0 && <span className="text-[10px] font-semibold">{subcategoryCount}</span>}
                                     </button>
-                                    <button type="button" onClick={startEdit} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-sky-50 hover:text-sky-500 dark:hover:bg-sky-900/20" title="编辑名称和颜色">
+                                    <button type="button" onClick={startEdit} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-sky-50 hover:text-sky-500 dark:hover:bg-sky-900/20" title={t('categoryManager.editNameColor', 'Edit name and color')}>
                                         <Edit2 size={14} />
                                     </button>
                                     {isProtected ? (
-                                        <span className="rounded-lg p-1.5 text-gray-300 dark:text-gray-600" title="待办分类可排序、改色，但不能删除">
+                                        <span className="rounded-lg p-1.5 text-gray-300 dark:text-gray-600" title={t('categoryManager.protectedTodo', 'Cannot delete protected category')}>
                                             <LockKeyhole size={14} />
                                         </span>
                                     ) : categoryCount > 1 ? (
-                                        <button type="button" onClick={() => setIsDeleteConfirming(true)} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20" title="删除分类">
+                                        <button type="button" onClick={() => setIsDeleteConfirming(true)} className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20" title={t('categoryManager.deleteCategory', 'Delete category')}>
                                             <Trash2 size={14} />
                                         </button>
                                     ) : null}

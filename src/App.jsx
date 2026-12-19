@@ -4,7 +4,8 @@ import Navbar from './components/Navbar';
 import ErrorBoundary from './components/ErrorBoundary';
 import { Toaster } from 'sonner';
 import { KeymapProvider, ShortcutHelpModal, useBrowserIntercept } from './features/shortcuts';
-import { LanguageProvider } from './features/i18n';
+import { LanguageProvider, useLanguage } from './features/i18n';
+import { SUPPORTED_LANGUAGES } from './features/i18n/LanguageContext';
 import { useIOSStandalone } from './hooks/useIOSStandalone';
 import RouteLoadingScreen from './components/shared/RouteLoadingScreen';
 import EmailLinkCompletionModal from './features/auth/EmailLinkCompletionModal';
@@ -33,6 +34,22 @@ function scheduleWhenIdle(callback) {
 
     const timeoutId = window.setTimeout(callback, 250);
     return () => window.clearTimeout(timeoutId);
+}
+
+function LocaleRouteRedirect({ lang }) {
+    const location = useLocation();
+    const { setLanguage } = useLanguage();
+    const prefix = `/${lang}`;
+    const restPath = location.pathname.startsWith(prefix)
+        ? location.pathname.slice(prefix.length)
+        : '';
+    const targetPath = restPath && restPath !== '/' ? restPath : '/inspiration';
+
+    useEffect(() => {
+        setLanguage(lang);
+    }, [lang, setLanguage]);
+
+    return <Navigate to={`${targetPath}${location.search}${location.hash}`} replace />;
 }
 
 function App() {
@@ -101,6 +118,12 @@ function App() {
                                 <Suspense fallback={<RouteLoadingScreen />}>
                                     <Routes location={location} key={routeSectionKey}>
                                         <Route path="/" element={<Navigate to="/inspiration" replace />} />
+                                        {SUPPORTED_LANGUAGES.map((lang) => (
+                                            <React.Fragment key={lang}>
+                                                <Route path={`/${lang}`} element={<LocaleRouteRedirect lang={lang} />} />
+                                                <Route path={`/${lang}/*`} element={<LocaleRouteRedirect lang={lang} />} />
+                                            </React.Fragment>
+                                        ))}
                                         <Route path="/inspiration" element={<InspirationRoute />} />
                                         <Route path="/inspiration/c/:categoryId" element={<InspirationRoute />} />
                                         <Route path="/inspiration/archive" element={<InspirationArchiveRoute />} />

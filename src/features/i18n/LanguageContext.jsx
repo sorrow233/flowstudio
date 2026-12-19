@@ -4,7 +4,8 @@ import en from './locales/en';
 import ja from './locales/ja';
 import ko from './locales/ko';
 
-const STORAGE_KEY = 'flowstudio_language';
+export const LANGUAGE_STORAGE_KEY = 'flowstudio_language';
+export const SUPPORTED_LANGUAGES = ['zh', 'en', 'ja', 'ko'];
 
 // 可用语言
 const locales = { zh, en, ja, ko };
@@ -16,48 +17,66 @@ const DEFAULT_LANGUAGE = 'zh';
 const LanguageContext = createContext(null);
 
 /**
- * 检测用户浏览器语言
+ * 从 URL 查询参数或路径前缀识别语言
+ * 支持 ?lang=ja 与 /ja、/ja/data 等路径
+ */
+export const detectLanguageFromUrl = (pathname = '', search = '') => {
+    try {
+        if (search) {
+            const params = new URLSearchParams(search);
+            const langParam = String(params.get('lang') || '').trim().toLowerCase();
+            const shortParam = langParam.split('-')[0];
+            if (locales[shortParam]) {
+                return shortParam;
+            }
+        }
+    } catch {
+        // Ignore invalid query string
+    }
+
+    const segments = String(pathname || '').split('/').filter(Boolean);
+    const first = String(segments[0] || '').trim().toLowerCase();
+    if (locales[first]) {
+        return first;
+    }
+
+    return null;
+};
+
+/**
+ * 检测语言优先级：URL (/ja 或 ?lang=ja) > localStorage > navigator.language > 默认中文
  * @returns {string} 语言代码 (zh | en | ja | ko)
  */
-const detectLanguage = () => {
-    // 1. 优先使用 localStorage 保存的语言偏好 (This logic is now moved to LanguageProvider)
-    // const saved = localStorage.getItem(STORAGE_KEY);
-    // if (saved && locales[saved]) {
-    //     return saved;
-    // }
+export const detectLanguage = () => {
+    if (typeof window !== 'undefined') {
+        const urlLang = detectLanguageFromUrl(window.location.pathname, window.location.search);
+        if (urlLang && locales[urlLang]) {
+            return urlLang;
+        }
 
-    // 2. 检测浏览器语言
-    const browserLang = navigator.language || navigator.userLanguage || '';
-
-    // 中文优先匹配
-    if (browserLang.startsWith('zh')) {
-        return 'zh';
+        try {
+            const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+            if (saved && locales[saved]) {
+                return saved;
+            }
+        } catch {
+            // Ignore storage errors
+        }
     }
 
-    // 英文匹配
-    if (browserLang.startsWith('en')) {
-        return 'en';
-    }
+    const browserLang = (typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) || '';
+    const lower = String(browserLang).toLowerCase();
 
-    // 日语匹配
-    if (browserLang.startsWith('ja')) {
-        return 'ja';
-    }
+    if (lower.startsWith('zh')) return 'zh';
+    if (lower.startsWith('en')) return 'en';
+    if (lower.startsWith('ja')) return 'ja';
+    if (lower.startsWith('ko')) return 'ko';
 
-    // 韩语匹配
-    if (browserLang.startsWith('ko')) {
-        return 'ko';
-    }
-
-    // 3. 默认返回中文
     return DEFAULT_LANGUAGE;
 };
 
 /**
  * 获取嵌套对象中的值
- * @param {object} obj - 对象
- * @param {string} path - 路径 (如 'navbar.inspiration')
- * @returns {string|undefined} 值（未找到时返回 undefined）
  */
 const getNestedValue = (obj, path) => {
     const keys = path.split('.');
@@ -74,47 +93,74 @@ const getNestedValue = (obj, path) => {
     return result;
 };
 
+const persistLanguage = (lang) => {
+    if (typeof window === 'undefined' || !locales[lang]) return;
+    try {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    } catch {
+        // Ignore storage errors
+    }
+    if (typeof document !== 'undefined') {
+        document.documentElement.lang = lang;
+    }
+    try {
+        window.dispatchEvent(new CustomEvent('flowstudio:language-change', { detail: lang }));
+    } catch {
+        // Ignore event dispatch errors
+    }
+};
+
 /**
  * 语言提供者组件
  */
 export const LanguageProvider = ({ children }) => {
-    const [language, setLanguageState] = useState(() => detectLanguage());
+    const [language, setLanguageState] = useState(() => {
+        const initial = detectLanguage();
+        if (typeof window !== 'undefined') {
+            const urlLang = detectLanguageFromUrl(window.location.pathname, window.location.search);
+            if (urlLang) {
+                try {
+                    localStorage.setItem(LANGUAGE_STORAGE_KEY, urlLang);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
+            if (typeof document !== 'undefined') {
+                document.documentElement.lang = initial;
+            }
+        }
+        return initial;
+    });
 
-    // 同步语言到 localStorage
     useEffect(() => {
-        localStorage.setItem(STORAGE_KEY, language);
+        persistLanguage(language);
     }, [language]);
 
-    // 切换语言
     const setLanguage = (lang) => {
         if (locales[lang]) {
+            persistLanguage(lang);
             setLanguageState(lang);
         } else {
             console.warn(`[i18n] Unsupported language: ${lang}`);
         }
     };
 
-    // 切换到下一个语言（循环切换：中 -> 英 -> 日 -> 韩 -> 中）
     const toggleLanguage = () => {
         setLanguageState(prev => {
-            if (prev === 'zh') return 'en';
-            if (prev === 'en') return 'ja';
-            if (prev === 'ja') return 'ko';
-            return 'zh';
+            const next = prev === 'zh' ? 'en' : prev === 'en' ? 'ja' : prev === 'ja' ? 'ko' : 'zh';
+            persistLanguage(next);
+            return next;
         });
     };
 
-    // 获取翻译
     const t = (key, fallback) => {
         const translations = locales[language];
         const value = getNestedValue(translations, key);
 
-        // 有翻译直接返回
         if (value !== undefined) {
             return value;
         }
 
-        // 未找到时优先使用 fallback，避免不必要的日志噪音
         if (fallback !== undefined) {
             return fallback;
         }
@@ -128,7 +174,6 @@ export const LanguageProvider = ({ children }) => {
         setLanguage,
         toggleLanguage,
         t,
-        // 暴露当前语言资源（某些场景可能需要直接访问）
         translations: locales[language],
     };
 
@@ -139,9 +184,6 @@ export const LanguageProvider = ({ children }) => {
     );
 };
 
-/**
- * 使用语言上下文的 Hook
- */
 export const useLanguage = () => {
     const context = useContext(LanguageContext);
     if (!context) {
@@ -150,10 +192,6 @@ export const useLanguage = () => {
     return context;
 };
 
-/**
- * 简化的翻译 Hook
- * @returns {{ t: function, language: string }}
- */
 export const useTranslation = () => {
     const { t, language, toggleLanguage, setLanguage } = useLanguage();
     return { t, language, toggleLanguage, setLanguage };
